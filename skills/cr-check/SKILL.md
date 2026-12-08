@@ -77,6 +77,7 @@ Loop to get to APPROVED:
 3. Resolve stale inline threads whose line didn't change. They don't auto-outdate and can keep the decision stuck. Pass GraphQL as a file (`gh api graphql -F query=@q.graphql`) so the shell doesn't mangle `{}` and `()`:
    - query: `reviewThreads(first:50){nodes{id isResolved path line}}`, then keep `isResolved==false`
    - mutation: `resolveReviewThread(input:{threadId:"PRRT_..."}){thread{isResolved}}`
+   - If CodeRabbit already finished HEAD as `NEUTRAL` waiting on open threads (`"N CodeRabbit review threads are still open and must be resolved first"`), resolving the threads alone does not re-trigger an approval event; post `gh pr comment <PR#> --body "@coderabbitai approve"` to get `APPROVED` on HEAD without triggering a full re-review.
 4. Profile note: some review profiles post APPROVED directly on a clean pass. The CHILL profile posts COMMENTED, so a stale CHANGES_REQUESTED must be dismissed with `gh api -X PUT repos/<o>/<r>/pulls/<n>/reviews/<id>/dismissals -f message=... -f event=DISMISS`.
 
 ## Watch out

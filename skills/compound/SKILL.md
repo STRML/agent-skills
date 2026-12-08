@@ -1,12 +1,12 @@
 ---
 name: compound
-description: Use when a problem has been solved to document the solution for future reference. Invoke manually with /compound after confirming a fix works. Saves a structured solution note to shared Mnemopi memory (through the cross-agent-context skill) so future sessions in Claude Code, OMP, or Codex can recall it.
+description: Use when a problem has been solved to document a durable solution for future reference. Invoke manually with /compound after confirming a fix works. Records reusable solutions in the repo's CLAUDE.md or docs/adr/ (or global CLAUDE.md for cross-repo gotchas); past debugging sessions are already indexed verbatim in search-sessions.
 argument-hint: "[optional: brief context about the fix]"
 ---
 
 # /compound
 
-Document a recently solved problem as a durable note in shared Mnemopi memory, where future sessions recall it.
+Document a recently solved non-trivial problem as a durable note where future sessions across Claude Code, OMP, Codex, and agy will find it. (**Mnemopi is retired** — raw debugging sessions are already searchable verbatim via `search-sessions`, so `/compound` only distills standing gotchas/fixes into repo `CLAUDE.md`, `docs/adr/`, or global rules.)
 
 ## Purpose
 
@@ -30,9 +30,11 @@ If preconditions aren't met, say so and stop. If you cannot tell whether the fix
 
 ## Output
 
-One Mnemopi note with `kind: "solution"` in the project's `retainBank`. No files are written. Legacy Markdown memory (`memory/MEMORY.md`, `memory/*.md`) is a migration source and is not written.
+- **Project-specific root cause / guardrail**: append a crisp bullet to the repo's `CLAUDE.md` (or a new ADR under `docs/adr/` if architectural).
+- **Cross-repo tool/runtime gotcha**: append to `~/.claude/CLAUDE.md` (or the relevant leaf under `~/.claude/docs/guardrails/`).
+- Check `search-sessions fts "<symptom>"` first to see if earlier sessions already hit this class of bug before writing a duplicate note.
 
-Load the `cross-agent-context` skill first if it is not loaded. Its `references/memory.md` has the tool arguments and the `shared-memory` CLI fallback.
+Legacy Markdown auto-memory (`~/.claude/projects/*/memory/MEMORY.md`) and Mnemopi are retired; do not write to them.
 
 ## Execution
 

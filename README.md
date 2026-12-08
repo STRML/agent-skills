@@ -35,7 +35,7 @@ skills/     Skills — invoke via the Skill tool
 |---|---|---|
 | [`/code-cleanup`](commands/code-cleanup.md) | command | Runs `fanout`'s cleanup preset: eight forked concerns (dead code, weak types, AI slop, ...), applied one commit per concern |
 | [`/check-pr-reviews`](commands/check-pr-reviews.md) | command | Fetch and address review comments on the current branch's PR |
-| [`recall`](skills/recall/SKILL.md) | skill | Search past Claude Code sessions |
+| [`recall`](skills/recall/SKILL.md) | skill | Search past Claude Code and agy sessions |
 | [`compound`](skills/compound/SKILL.md) | skill | Save a hard-won fix's root cause into project memory |
 | [`session-learnings`](skills/session-learnings/SKILL.md) | skill | Update `CLAUDE.md` with the session's lessons |
 | [`scan-diff`](skills/scan-diff/SKILL.md) | skill | Cheap Haiku bug scan of the current diff |
@@ -86,7 +86,7 @@ Fetch and address comments on the current branch's PR. Handles CodeRabbit, Claud
 
 ### [`recall`](skills/recall/SKILL.md)
 
-Search past Claude Code session history via [search-sessions](https://github.com/sinzin91/search-sessions). Supports metadata queries (instant), full-content deep search, date filters, and project filters. Use when you need to find what was done in a previous session.
+Search past Claude Code session history via [search-sessions](https://github.com/sinzin91/search-sessions). Supports metadata queries (instant), full-content deep search, date filters, and project filters. Also covers agy (Antigravity) prompts, transcripts, and generated files. Use when you need to find what was done in a previous session.
 
 ### [`compound`](skills/compound/SKILL.md)
 

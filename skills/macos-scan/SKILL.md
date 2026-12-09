@@ -51,7 +51,7 @@ These apply to every phase and every subagent.
 2. Set `S` to this skill's `scripts/` directory. Every script prints its usage with `-h` and prints pipe-delimited rows with a header. The scripts put the system tool folders first in `PATH`, add Homebrew and per-user tool folders after them, and fall back to perl when `timeout` is missing, so they run on a stock Mac and over `ssh 'bash -s'`. A blocked check prints a `DENIED` or `skipped` row; a timed-out walk prints `skipped ... timed out`.
 3. Ask the user which folders hold their code (for the repo and lockfile checks). Default to `~/code`, `~/src`, `~/Projects`, `~/Developer` and `~/git`, whichever exist.
 
-### Inside the Claude Code sandbox
+### Inside an agent sandbox
 
 The sandbox blocks several read-only system queries. `dscl`, `fdesetup` and `sharing` fail with `eServerError`; `launchctl print`, `codesign` on system paths, `log show` and the TCC database need to run outside it. Run the collectors with the sandbox bypass. They only read.
 
@@ -78,7 +78,7 @@ Over SSH, the system TCC database is denied unless `sshd-keygen-wrapper` has Ful
 
 ### Checks that need root
 
-The skill never runs `sudo`. Hand these to the user as one block to run (in Claude Code, prefix each line with `!` so the output lands in the session), each writing into `$SCAN_DIR`:
+The skill never runs `sudo`. Hand these to the user as one block to run (in harnesses with a shell-escape prefix like `!`, prefix each line so the output lands in the session), each writing into `$SCAN_DIR`:
 
 ```bash
 sudo sfltool dumpbtm > "$SCAN_DIR/btm.txt"

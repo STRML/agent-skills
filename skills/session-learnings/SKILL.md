@@ -1,6 +1,6 @@
 ---
 name: session-learnings
-description: End-of-session skill that captures lessons learned and updates the project's CLAUDE.md. Use before ending a session, before compacting context, or when asked to document learnings, in repos outside ~/git/rush (Rush repos use the rush-auto-works:session-learnings plugin skill).
+description: End-of-session skill that captures lessons learned and updates the project's agent instruction file (AGENTS.md / CLAUDE.md). Use before ending a session, before compacting context, or when asked to document learnings.
 version: "1.0.0"
 ---
 
@@ -8,12 +8,12 @@ version: "1.0.0"
 
 ## Overview
 
-Captures important discoveries, gotchas, and patterns from the current session and persists them to the project's CLAUDE.md file. Prevents repeating the same mistakes across sessions.
+Captures important discoveries, gotchas, and patterns from the current session and persists them to the project's agent instruction file (`AGENTS.md` / `CLAUDE.md`). Prevents repeating the same mistakes across sessions.
 
 ## When to Use
 
 **Always trigger this skill when:**
-- User says "update your claude.md" or "add that to claude.md"
+- User says "update AGENTS.md", "update your claude.md", or "add that to project instructions"
 - User says "before compacting..."
 - User types `/clear` (via UserPromptSubmit hook - this IS a valid session-end trigger)
 - PreCompact hook fires (context is about to be lost)
@@ -86,16 +86,16 @@ Review the session for:
 - Non-obvious discoveries
 - Commands or patterns you had to figure out
 
-### Step 2: Check Existing CLAUDE.md
+### Step 2: Check Existing Instruction File
 ```bash
-# Check if project CLAUDE.md exists
-ls CLAUDE.md AGENTS.md .claude/CLAUDE.md 2>/dev/null   # update the one that exists; create CLAUDE.md at the root only if none does
+# Check which project instruction file exists
+ls AGENTS.md CLAUDE.md .claude/CLAUDE.md 2>/dev/null   # update the one that exists; create AGENTS.md at the root only if none does
 ```
 
 ### Step 3: Update or Create
 
-**If CLAUDE.md exists:** Add new learnings to appropriate sections
-**If no CLAUDE.md:** Create `CLAUDE.md` at the root with learnings
+**If an instruction file exists:** Add new learnings to appropriate sections
+**If none exists:** Create `AGENTS.md` (or `CLAUDE.md` if the repo convention prefers it) at the root with learnings
 
 ### Step 4: Format Consistently
 
@@ -166,5 +166,5 @@ Before session end or compact:
 - [ ] Review corrections user made during session
 - [ ] Note any non-obvious commands or workflows discovered
 - [ ] Check for project conventions that differ from defaults
-- [ ] Update the project's `CLAUDE.md` with new learnings
+- [ ] Update the project's instruction file (`AGENTS.md` / `CLAUDE.md`) with new learnings
 - [ ] Keep entries concise and actionable

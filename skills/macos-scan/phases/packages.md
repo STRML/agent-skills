@@ -29,7 +29,7 @@ kev.sh match ─────────────▶ CISA KEV catalog ─▶ 
    "$S/osv.sh" fetch
    ```
 
-2. Scan installed packages, then lockfiles in the code folders. Run both under a network allowlist that permits only `osv-vulnerabilities.storage.googleapis.com` (in Claude Code: the sandbox with that host in the command's allowed domains). Even in offline mode osv-scanner reaches for `api.deps.dev` to resolve `requirements.txt` files and `proxy.golang.org` for Go call analysis. The script passes `--no-resolve` and turns call analysis off, and the allowlist catches anything left. Without resolution, a `requirements.txt` contributes only the packages it pins directly; say so when a project's only Python manifest is one.
+2. Scan installed packages, then lockfiles in the code folders. Run both under a network allowlist that permits only `osv-vulnerabilities.storage.googleapis.com` (e.g. a sandbox network allowlist restricted to that host). Even in offline mode osv-scanner reaches for `api.deps.dev` to resolve `requirements.txt` files and `proxy.golang.org` for Go call analysis. The script passes `--no-resolve` and turns call analysis off, and the allowlist catches anything left. Without resolution, a `requirements.txt` contributes only the packages it pins directly; say so when a project's only Python manifest is one.
 
    ```bash
    "$S/osv.sh" scan-installed "$SCAN_DIR/osv-installed.json" < "$SCAN_DIR/scan-dirs.txt"   # one dir per line

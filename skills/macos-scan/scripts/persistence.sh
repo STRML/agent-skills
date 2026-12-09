@@ -2,7 +2,7 @@
 # persistence.sh - everything that starts on its own, with code signatures.
 # Usage: persistence.sh
 # Read-only, no sudo. Prints pipe-delimited rows; the first column is the kind.
-# Run outside the Claude Code sandbox so launchctl and codesign can see system items.
+# Run outside the agent sandbox so launchctl and codesign can see system items.
 set -u
 [ -n "${MACOS_SCAN_LIB:-}" ] || . "$(dirname "$0")/lib.sh"
 usage_if_help "$@"

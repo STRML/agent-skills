@@ -30,7 +30,7 @@ gh pr list --state open --json number,title,author,isDraft,labels | cat
    ```bash
    gh pr view <N> --json number,title,body,author,headRefName,baseRefName,headRefOid,headRepository,headRepositoryOwner,maintainerCanModify,mergeable,mergeStateStatus,reviews,comments,files,statusCheckRollup | cat
    ```
-2. Fetch `refs/pull/<N>/head` into a local branch and open an isolated worktree (e.g. `wt pr-<N> pr-<N>` or `git worktree add .claude/worktrees/pr-<N> pr-<N>`) so the live checkout stays untouched.
+2. Fetch `refs/pull/<N>/head` into a local branch and open an isolated worktree (e.g. `wt pr-<N> pr-<N>` or `git worktree add <worktrees-dir>/pr-<N> pr-<N>`) so the live checkout stays untouched.
 3. Read the full diff and surrounding code. Build and run the repo's test suite.
 4. Run the zero-LLM deterministic preflight (when `swarm` is installed):
    ```bash
@@ -62,7 +62,7 @@ If `maintainerCanModify` is `false`, note "(not available — maintainer edits d
 
 ## 4. Merge gate, publish, and cleanup
 
-1. Run your merge gate before merging (e.g. `~/.claude/scripts/headroom-inspector.sh high` + `~/.claude/scripts/codex-review.sh <base>` when installed) and address any real findings.
+1. Run your merge gate before merging (e.g. `headroom-inspector.sh high` + `codex-review.sh <base>` when installed) and address any real findings.
 2. Apply your maintainer voice skill (e.g. `my-voice`, Maintainer register, if installed) to every public GitHub review, merge comment, and commit message — verdict first, concrete facts, no AI filler or sign-offs.
 3. Post the review/merge note on GitHub, merge (if on the fix-and-merge or clean track), and remove the temporary worktree (`git worktree remove <path>`).
 4. Reply in 2–4 lines with the outcome, merged/pushed SHA, and PR URL.

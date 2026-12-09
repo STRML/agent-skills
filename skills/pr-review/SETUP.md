@@ -2,10 +2,10 @@
 
 Scope: autodream and omp-classifier (public, highest volume).
 
-1. **Make the skill reachable.** The routine clones its repos, so list `STRML/cc-skills` as one of the routine's repos (or copy `skills/pr-review/` into each watched repo's `.claude/skills/`). The skill reads repo rules from the base ref, but that does not protect `SKILL.md` itself: **unconfirmed** is which ref the routine checks out. Before relying on this, confirm the skill loads from `main` of `STRML/cc-skills` and never from a PR branch. Merge this skill to `main` first.
+1. **Make the skill reachable.** The routine clones its repos, so list `STRML/agent-skills` as one of the routine's repos (or copy `skills/pr-review/` into each watched repo's skills directory). The skill reads repo rules from the base ref, but that does not protect `SKILL.md` itself: **unconfirmed** is which ref the routine checks out. Before relying on this, confirm the skill loads from `main` of `STRML/agent-skills` and never from a PR branch. Merge this skill to `main` first.
 2. **Install the Claude GitHub App** (https://github.com/apps/claude) on the watched repos. It is what delivers the `pull_request` events to the routine.
 3. **Create one routine** at claude.ai/code/routines.
-   - Repos: autodream, omp-classifier, plus `STRML/cc-skills` for the skill.
+   - Repos: autodream, omp-classifier, plus `STRML/agent-skills` for the skill.
    - Prompt: contents of `routine-prompt.md`.
    - Triggers (GitHub event, per repo): `pull_request.opened`, `pull_request.reopened`, `pull_request.synchronize`, `pull_request.ready_for_review`. Filters: Is draft = false; Author is not one of `dependabot[bot]`, `app/dependabot`. The skill skips fork PRs itself.
    - Connectors and secrets: none. Notifications: push to phone. Skipped events also notify; that is acceptable at ~4 PRs a day, and the `SKIPPED:` line is the whole message.

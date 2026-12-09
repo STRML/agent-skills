@@ -1,7 +1,7 @@
 #!/bin/bash
 # posture.sh - security settings of this Mac, one "check|value" row each.
 # Usage: posture.sh
-# Read-only, no sudo. Under the Claude Code sandbox, dscl, fdesetup and
+# Read-only, no sudo. Under an agent sandbox, dscl, fdesetup and
 # sharing fail with eServerError: run this script with the sandbox bypass.
 # A blocked query prints "DENIED: <reason>" instead of an empty or default value.
 set -u

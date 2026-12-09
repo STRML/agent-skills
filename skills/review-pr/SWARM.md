@@ -13,8 +13,8 @@ Before creating a swarm, **MUST read**:
 Run:
 ```bash
 usage --scores
-~/.claude/scripts/headroom-inspector.sh high
-~/.claude/scripts/headroom-inspector.sh medium
+headroom-inspector.sh high     # or: usage --pick high
+headroom-inspector.sh medium   # or: usage --pick medium
 swarm local
 swarm doctor
 swarm rates
@@ -59,7 +59,7 @@ Fetches `origin/<base>` + `refs/pr/<N>` and writes `.tmp/pr-triage/index.json` +
 
 First-pass triage cards find scope, overlap, and obvious defects; before marking a **non-trivial** PR `MERGE_READY` or finalizing a `FIX_BEFORE_MERGE` list, run the `swarm` diff-verification lenses on it:
 1. Check size & signals (for any PR that looks `MERGE_READY`, `MERGE_AFTER_HW_RUN`, or `FIX_BEFORE_MERGE` with `>= 80` lines added, `>= 3` non-test files, or security/stateful code):
-   - Check out a detached worktree under `.claude/worktrees/` (`git worktree add --detach .claude/worktrees/pr-<N> refs/pr/<N>`, or `wt pr-<N> refs/pr/<N>`) and run `swarm panel check --base <base> --workspace <wt> --json`, then:
+   - Check out a detached worktree under your worktrees directory (`git worktree add --detach <worktrees-dir>/pr-<N> refs/pr/<N>`, or `wt pr-<N> refs/pr/<N>`) and run `swarm panel check --base <base> --workspace <wt> --json`, then:
      ```bash
      swarm panel spawn --room "$R" --workspace <wt> --base <base> --track "PR #<N>"
      ```

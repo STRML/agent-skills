@@ -1,26 +1,26 @@
-# cc-skills
+# agent-skills
 
-A small, opinionated collection of [Claude Code](https://claude.com/claude-code) slash commands, skills, and CLI tools I actually use.
+A small, opinionated collection of coding-agent skills, slash commands, and CLI tools I actually use.
 
 Everything here is MIT-licensed. Grab what's useful; ignore the rest.
 
 ## Install
 
 ```bash
-git clone git@github.com:STRML/cc-skills.git
+git clone git@github.com:STRML/agent-skills.git
 ```
 
-Then symlink (or copy) what you want into your Claude Code config:
+Then symlink (or copy) what you want into your agent's skills directory (for example `~/.agents/skills/` for shared cross-agent skills, or `~/.claude/skills/` / `~/.claude/commands/`):
 
 ```bash
-# Slash commands → ~/.claude/commands/
-ln -s "$(pwd)/cc-skills/commands/code-cleanup.md" ~/.claude/commands/code-cleanup.md
+# Skills → ~/.agents/skills/ (or your harness's skills directory)
+ln -s "$(pwd)/agent-skills/skills/scan-diff" ~/.agents/skills/scan-diff
 
-# Skills → ~/.claude/skills/
-ln -s "$(pwd)/cc-skills/skills/scan-diff" ~/.claude/skills/scan-diff
+# Slash commands → ~/.claude/commands/ (or your harness's commands directory)
+ln -s "$(pwd)/agent-skills/commands/code-cleanup.md" ~/.claude/commands/code-cleanup.md
 ```
 
-Slash commands become available immediately. Skills require a session restart to appear in the Skill tool list.
+Slash commands become available immediately. Skills typically require a session restart to appear in the skill list.
 
 ## Layout
 
@@ -35,9 +35,9 @@ skills/     Skills — invoke via the Skill tool
 |---|---|---|
 | [`/code-cleanup`](commands/code-cleanup.md) | command | Runs `fanout`'s cleanup preset: eight forked concerns (dead code, weak types, AI slop, ...), applied one commit per concern |
 | [`/check-pr-reviews`](commands/check-pr-reviews.md) | command | Fetch and address review comments on the current branch's PR |
-| [`recall`](skills/recall/SKILL.md) | skill | Search past Claude Code and agy sessions |
+| [`recall`](skills/recall/SKILL.md) | skill | Search past agent sessions (Claude Code, OMP, Codex, agy) |
 | [`compound`](skills/compound/SKILL.md) | skill | Save a hard-won fix's root cause into project memory |
-| [`session-learnings`](skills/session-learnings/SKILL.md) | skill | Update `CLAUDE.md` with the session's lessons |
+| [`session-learnings`](skills/session-learnings/SKILL.md) | skill | Update project instruction files (`AGENTS.md` / `CLAUDE.md`) with the session's lessons |
 | [`scan-diff`](skills/scan-diff/SKILL.md) | skill | Cheap Haiku bug scan of the current diff |
 | [`cr-check`](skills/cr-check/SKILL.md) | skill | Fetch or wait for a CodeRabbit review and return only the findings |
 | [`coderabbit-new`](skills/coderabbit-new/SKILL.md) | skill | Show only CodeRabbit comments added since a commit |
@@ -77,7 +77,7 @@ Each fork owns one concern:
 7. Delete deprecated code, compat shims, and orphaned feature flags
 8. Remove AI slop: narration comments, stubs, commented-out code
 
-The forks never edit. Eight writers on one working tree would walk over each other, and eight worktrees are impractical, so each fork writes a report of proposed changes with evidence and a confidence rating. Your session then triages all eight: it merges overlapping proposals, asks before anything that could break dynamic wiring or a public API, and applies the rest one concern at a time, with typecheck and tests (and a commit) after each. Dispatch uses the built-in `subagent_type: "fork"` (Claude Code ≥ 2.1.229); older versions fall back to general-purpose subagents sharing a cached prefix. The `/code-cleanup` command needs the `fanout` skill installed.
+The forks never edit. Eight writers on one working tree would walk over each other, and eight worktrees are impractical, so each fork writes a report of proposed changes with evidence and a confidence rating. Your session then triages all eight: it merges overlapping proposals, asks before anything that could break dynamic wiring or a public API, and applies the rest one concern at a time, with typecheck and tests (and a commit) after each. Dispatch uses forked subagents where supported (e.g. `subagent_type: "fork"` in Claude Code ≥ 2.1.229); otherwise it falls back to general-purpose subagents sharing a cached prefix. The `/code-cleanup` command needs the `fanout` skill installed.
 
 ### [`/check-pr-reviews`](commands/check-pr-reviews.md)
 
@@ -87,15 +87,15 @@ Fetch and address comments on the current branch's PR. Handles CodeRabbit, Claud
 
 ### [`recall`](skills/recall/SKILL.md)
 
-Search past Claude Code session history via [search-sessions](https://github.com/sinzin91/search-sessions). Supports metadata queries (instant), full-content deep search, date filters, and project filters. Also covers agy (Antigravity) prompts, transcripts, and generated files. Use when you need to find what was done in a previous session.
+Search past coding-agent session history (Claude Code, OMP, Codex, and agy) via [search-sessions](https://github.com/sinzin91/search-sessions). Supports metadata queries (instant), full-content deep search, date filters, and project filters. Use when you need to find what was done in a previous session.
 
 ### [`compound`](skills/compound/SKILL.md)
 
-After a hard-won fix, capture the root cause and solution into project memory where future sessions auto-load it. Runs two parallel research subagents, then writes a structured `memory/solution_<slug>.md` and updates the `MEMORY.md` index.
+After a hard-won fix, capture the root cause and solution into project memory (`AGENTS.md` / `CLAUDE.md`, `docs/adr/`, or global agent rules) where future sessions auto-load it.
 
 ### [`session-learnings`](skills/session-learnings/SKILL.md)
 
-End-of-session skill that updates the project's `CLAUDE.md` with lessons learned — non-obvious commands, corrections, gotchas. Fires on `/clear`, `PreCompact`, or explicit invocation. Filters out generic advice and obvious conventions.
+End-of-session skill that updates the project's instruction file (`AGENTS.md` / `CLAUDE.md`) with lessons learned — non-obvious commands, corrections, gotchas. Fires on `/clear`, pre-compaction, or explicit invocation. Filters out generic advice and obvious conventions.
 
 ### [`scan-diff`](skills/scan-diff/SKILL.md)
 

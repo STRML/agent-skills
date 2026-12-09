@@ -23,7 +23,7 @@ Style is fixed and already chosen by Sam: dark, dense, one violet accent, Linear
 ## Files
 
 ```
-~/.claude/skills/progress-dashboard/
+~/.agents/skills/progress-dashboard/
 ├── SKILL.md
 ├── style.md              Sam's saved style choice
 ├── assets/index.html     the renderer (never hand-edit a copy; fix it here)
@@ -61,7 +61,7 @@ so it never shows in `git status` and never gets committed.
 ## Commands
 
 ```bash
-D=~/.claude/skills/progress-dashboard/scripts/dash.py
+D=~/.agents/skills/progress-dashboard/scripts/dash.py
 $D init "Land the epic 372 PR queue onto the integration branch" --short "Epic 372" \
    --context "GCU · epic/372-integration · battery + CI per PR" \
    --task "Land #462 :: walk completeness" --task "Land #530 :: scratch pruner"

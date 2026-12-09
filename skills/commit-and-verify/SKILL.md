@@ -11,7 +11,7 @@ Never commit blind. Always verify quality first.
 ## First: which repo?
 
 The probes below run in the **session working directory**, which is frequently not the
-repo being committed. In Claude Code the shell cwd resets to the launch directory after
+repo being committed. In many agent harnesses the shell cwd resets to the launch directory after
 every command, so `cd <repo> && git commit` does not persist either.
 
 If a probe reports `NOT-A-REPO`, or the user named a repo elsewhere, set `REPO` to that
@@ -49,7 +49,7 @@ Check for: debug code (`console.log`, `debugger`), secrets/credentials, unintend
 **4. Stage selectively and commit — the skill owns this step**
 
 Once invoked, drive the commit through to completion here; do NOT hand back to a manual
-`git add`/`git commit` afterward (CLAUDE.md: "the skill owns the commit").
+`git add`/`git commit` afterward (the skill owns the commit).
 
 ```bash
 git add <specific-files>   # never `git add .`
@@ -59,8 +59,7 @@ git commit -m "<type>: <description>" -m "<optional body: why, not what>"
 Use **repeated `-m` flags**, one per paragraph, for every message, however long. Git
 joins them with blank lines. A quoted `-m` string may contain literal newlines, so a
 bulleted paragraph stays one flag. Do not use a `<<EOF` heredoc (the sandbox blocks
-it), and do not write the message to a file for `git commit -F` (CLAUDE.md: "Do not
-write commit messages to `/tmp`"). No `cat`/`sed` hacks either.
+it), and do not write the message to a file in `/tmp` for `git commit -F`. No `cat`/`sed` hacks either.
 
 **5. Push only if explicitly requested**
 

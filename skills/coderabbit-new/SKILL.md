@@ -5,7 +5,7 @@ description: "Use when the goal is to take a PR to a CodeRabbit APPROVED verdict
 
 # CodeRabbit: address every finding
 
-Take a PR to a green CodeRabbit verdict by handling ALL of its feedback, not just the loud items. This skill sets the policy. The `cr-check` skill (`~/.claude/scripts/cr-check.sh`) does all fetching and waiting; do not hand-parse `gh api` output or write a `sleep` loop.
+Take a PR to a green CodeRabbit verdict by handling ALL of its feedback, not just the loud items. This skill sets the policy. The `cr-check` skill's `cr-check.sh` does all fetching and waiting; do not hand-parse `gh api` output or write a `sleep` loop.
 
 ## Why fix everything
 
@@ -23,7 +23,7 @@ Skipping nitpicks leaves CodeRabbit yellow indefinitely. When the goal is a gree
 
 2. Fetch the findings since it, waiting for the review to land:
    ```bash
-   ~/.claude/scripts/cr-check.sh <pr> --since <sha> --wait
+   ~/.agents/skills/cr-check/scripts/cr-check.sh <pr> --since <sha> --wait
    ```
    CodeRabbit drips comments over 1–3 minutes after a push, and `--wait` blocks until the review settles. For a long wait, run it with `run_in_background: true`. Handle non-zero exits as the `cr-check` skill describes.
 
@@ -50,6 +50,6 @@ You're done when one of these is true:
 
 A `COMMENTED` state with only nitpicks is not done; run another round.
 
-**Rounds end at three**, the same cap `~/.claude/docs/guardrails/review.md` § "Review rounds end at three" sets for the review scripts. If the third round still posts findings, stop, group every finding from every round by the mistake that produced it, name the step that would have caught each group in round 1, and report the groups and counts with a recommendation (merge with issues filed, one more round, or redesign). Sam decides.
+**Rounds end at three.** If the third round still posts findings, stop, group every finding from every round by the mistake that produced it, name the step that would have caught each group in round 1, and report the groups and counts with a recommendation (merge with issues filed, one more round, or redesign). The user decides.
 
 If CodeRabbit cannot review (fair-usage cap, rate limit, wedged), follow the `cr-check` skill's fallback: a review script exiting 0 on HEAD approves the merge the same as CodeRabbit's APPROVED.

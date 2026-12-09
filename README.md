@@ -48,6 +48,7 @@ skills/     Skills — invoke via the Skill tool
 | [`migrate-to`](skills/migrate-to/SKILL.md) | skill | Fork the running session onto another machine over ssh |
 | [`fanout`](skills/fanout/SKILL.md) | skill | Map the code once, fork N lenses from a preset (review, cleanup, simplify, security), triage in one place |
 | [`pr-review`](skills/pr-review/SKILL.md) | skill | Read-only review of one PR at one head SHA for a webhook-triggered routine: guards, four lenses, verify pass, one structured review ([setup](skills/pr-review/SETUP.md)) |
+| [`review-pr`](skills/review-pr/SKILL.md) | skill | Interactive maintainer PR review: takes a PR number or prose and scales from a single worktree verify/fix/merge loop (with `v-deslop`/`v-chaos` panel when non-trivial) to a headroom-aware multi-PR triage swarm ([`SWARM.md`](skills/review-pr/SWARM.md)) |
 | [`macos-scan`](skills/macos-scan/SKILL.md) | skill | Read-only audit of your Mac: autostart items, permissions, extensions, listeners, known-malware traces, packages against OSV and KEV, unused apps, disk space |
 
 ## Commands
@@ -165,6 +166,10 @@ Read-only audit of the Mac you run it on. Collector scripts write pipe-delimited
 ```
 
 It checks what starts on its own (launchd, helpers, extensions, cron, shell startup, MCP servers, agent hooks, git hooks), privacy grants, every browser profile's extensions and policies, listeners and trusted certificates, 55 known malware paths from current stealer and backdoor reports, shell history for pasted lures, and installed packages and lockfiles against OSV (CVEs and the OpenSSF malicious-packages list) and CISA's KEV catalog. Matching runs offline: it downloads the databases and a pinned osv-scanner whose SHA-256 is fixed in the script, and sends no inventory anywhere. Disk sizes are allocated sizes, so sparse VM images and cloud placeholders do not top the list. Commands that need root are handed to you to run. Needs macOS, bash and python3.
+
+### [`review-pr`](skills/review-pr/SKILL.md)
+
+Interactive maintainer workflow for incoming GitHub PRs. Takes either a PR number (`#N`) or prose (a topic filter, "review open PRs", a backlog queue) and routes by input size. Single PRs run in an isolated worktree: build, test, run `swarm panel check`, and spin up a cold cross-vendor `v-deslop`/`v-chaos` panel when non-trivial or when signals fire. Simple touch-ups get fixed locally (prompting commit-on-top vs. supersede on external forks based on `maintainerCanModify`), gated, and merged; substantive reviews post directly to GitHub instead of dumping an essay in chat. Queues of 3+ PRs switch to [`SWARM.md`](skills/review-pr/SWARM.md), snapshotting `refs/pr/<N>` and JSON metadata via `scripts/fetch-prs.py` and sizing readers and verifiers dynamically across local inference and `headroom` before handing selected PRs back to the single-PR landing flow.
 
 ## Contributing
 

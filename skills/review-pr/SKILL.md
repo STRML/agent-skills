@@ -9,6 +9,8 @@ Interactive maintainer workflow for incoming GitHub PRs. Reviews, verifies, and 
 
 *(For automated, strictly read-only single-SHA webhook reviews, use [`pr-review`](../pr-review/SKILL.md) instead.)*
 
+*(Repo-local extensions: if the active repo contains `.agents/skills/review-pr-*/SKILL.md` — e.g. `review-pr-perf` — load and apply it automatically alongside this skill whenever the PR touches its trigger paths, before approving or posting perf verdicts.)*
+
 ## Route by input size
 
 If given prose instead of a PR number, first resolve matching open PR(s):
@@ -16,7 +18,7 @@ If given prose instead of a PR number, first resolve matching open PR(s):
 gh pr list --state open --json number,title,author,isDraft,labels | cat
 ```
 
-- **1 PR** (`#N`, URL, or prose matching one PR): follow Sections 1–4 directly in a worktree. If `thebees panel check` flags signals or the diff is non-trivial (`>= 80` lines added or `>= 3` non-test files), load your `thebees` skill and run cold `v-deslop` + `v-chaos` (+ `v-executor`/`v-pentester`) lenses before fixing or posting.
+- **1 PR** (`#N`, URL, or prose matching one PR): follow Sections 1–4 directly in a worktree. If `thebees panel check` flags signals or the diff is non-trivial (`>= 80` lines added or `>= 3` non-test files), load your `thebees` skill and run a cold preflight-driven diff panel (e.g. `v-executor`/`v-deslop`/`v-chaos`, `v-grounder` on docs-only diffs, `v-pentester` on `security_grep`) before fixing or posting.
 - **2 PRs** (small/independent): handle sequentially with Sections 1–4, or use [SWARM.md](SWARM.md) if large or overlapping.
 - **3+ PRs / PR queue / backlog triage / cross-PR overlap**: load **both** your `thebees` skill and [SWARM.md](SWARM.md) to run a persistent, strictly read-only triage swarm (using local capacity + `headroom`, plus `v-deslop`/`v-chaos` panels on non-trivial candidates), then return to Sections 1–4 for each PR the maintainer selects to verify, fix, or land.
 
@@ -37,18 +39,18 @@ gh pr list --state open --json number,title,author,isDraft,labels | cat
    thebees panel check --base <base> --workspace . --json
    ```
    - **Clean & small** (`< 80` lines added, `<= 2` non-test files, zero `slop_signals`/`chaos_signals`/`security_grep`): proceed directly to Section 2.
-   - **Non-trivial or signals fired**: **load your `thebees` skill** and run a cold cross-vendor diff panel (`thebees panel spawn --room "$R" --workspace <wt> --base <base>`, using `--stage chaos-first` on stateful/concurrency/security/money-path PRs) so `v-deslop`, `v-chaos`, `v-executor` (and `v-pentester` on `security_grep`) audit the PR before you decide what to fix or post. Let `thebees` + `headroom` pick seats dynamically (never hardcode seats or models). Retire the room with `thebees done` once verdicts are collapsed.
+   - **Non-trivial or signals fired**: **load your `thebees` skill** and run a cold cross-vendor diff panel (`thebees panel spawn --room "$R" --workspace <wt> --base <base>`). The CLI picks lenses from the preflight signals and diff size (`v-grounder` on docs-only diffs, with `deslop` only suggested unless `slop_signals` or `lines_added >= 60` fire; on code diffs, `v-executor` plus `v-deslop`, `v-chaos`, and `v-pentester` as required). On stateful, concurrency, security, or money-path PRs, pass `--stage chaos-first` to start `v-chaos` alone first (leaving the remaining `expected_lenses` pending in `thebees verdicts`), fix or triage any breaks, then re-run `thebees panel spawn` (roster-idempotent) to launch the remaining pending lenses. Let `thebees` + `headroom` pick seats dynamically (never hardcode seats or models). Retire the room with `thebees done` once verdicts are collapsed.
 
 ## 2. Triage the verdict
 
-Sort findings (including any `v-deslop` / `v-chaos` / `v-executor` findings) by severity and act on the right track:
+Sort findings (including any panel lens findings from `v-deslop` / `v-chaos` / `v-executor` / `v-grounder`) by severity and act on the right track:
 
 | Outcome | Action |
 |---|---|
-| **Clean** | Run the merge gate, merge if requested, and post a short review/merge comment directly on GitHub. |
+| **Clean** | Run the merge gate, submit an actual GitHub PR review (`gh pr review --approve`, or `--comment` on self-authored PRs) using the PRBot persona + maintainer voice, and merge if requested. |
 | **Simple fixes** (small edge-case bugs, slop/defensive guards, minor nits where a back-and-forth round wastes time) | Fix locally, run tests, and land — **don't** ask the contributor to bounce another round for tiny touch-ups. |
-| **Substantive issues** (design flaws, chaos/edge-case breaks, missing tests for complex logic, large rework) | Post the review **directly on GitHub** (`gh pr review`). Don't dump the review in chat and wait unless there is a genuine product/scope fork for the maintainer. |
-| **Product / scope fork** (unclear if the maintainer wants the feature or UX shape) | Summarize the fork in 2–3 lines and ask before posting or merging. |
+| **Substantive issues** (design flaws, chaos/edge-case breaks, missing tests for complex logic, large rework) | Submit an actual GitHub PR review (`gh pr review --request-changes`, never a plain `gh pr comment`) using the PRBot persona + maintainer voice. Don't dump the review in chat and wait unless there is a genuine product/scope fork for the maintainer. |
+| **Product / scope fork** (unclear if the maintainer wants the feature or UX shape) | Summarize the fork in 2–3 lines and ask before posting or merging (or submit a `--comment` review flagging the open call when triaging for another maintainer). |
 
 ## 3. Landing simple fixes on a contributor PR
 
@@ -62,7 +64,7 @@ If `maintainerCanModify` is `false`, note "(not available — maintainer edits d
 
 ## 4. Merge gate, publish, and cleanup
 
-1. Run your merge gate before merging (e.g. `headroom-inspector.sh high` + `codex-review.sh <base>` when installed) and address any real findings.
-2. Apply your maintainer voice skill (e.g. `my-voice`, Maintainer register, if installed) to every public GitHub review, merge comment, and commit message — verdict first, concrete facts, no AI filler or sign-offs.
-3. Post the review/merge note on GitHub, merge (if on the fix-and-merge or clean track), and remove the temporary worktree (`git worktree remove <path>`).
+1. **Re-run headroom before the merge gate** (e.g. `headroom-inspector.sh high` or `usage --pick high` when installed) — do not reuse an earlier check from the start of a long session, and **route on its verdict** rather than hardcoding one vendor: use the winning seat's review-gate wrapper (e.g. `omp-review.sh <base> --model <claude-model>` when Claude has more headroom, `codex-review.sh <base>` when Codex wins or Claude is tight, and `acpx-review.sh deepseek <base>` only when both are capped). Address any real findings before merging.
+2. **Submit actual GitHub PR reviews (PRBot persona + maintainer voice)**: always create a real GitHub review via `gh pr review <N> --approve | --request-changes | --comment --body-file <file>` — never plain `gh pr comment` (GitHub forbids `--approve`/`--request-changes` on self-authored PRs; use `--comment` there). Use the PRBot header format matching the repo's review bot (`## ✅ 🟢 APPROVED` / `## ❌ 🔴 NEEDS WORK` / `## ⛔ 🔴 DECLINED` / `## 🟡 REVIEW NOTES`, then `🤖 **<handle>-PRBot** - reviewed at head \`<sha8>\``; full mapping in [SWARM.md](SWARM.md#publishing-github-reviews-prbot-persona)) and apply your maintainer voice skill (e.g. `my-voice`, Maintainer register, if installed) to the body — verdict first, concrete `file:line` facts, hyphens (` - `) not em dashes, zero AI filler or sign-offs.
+3. Submit the GitHub review, merge (if on the fix-and-merge or clean track), and remove the temporary worktree (`git worktree remove <path>`).
 4. Reply in 2–4 lines with the outcome, merged/pushed SHA, and PR URL.

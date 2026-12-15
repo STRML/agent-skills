@@ -50,6 +50,7 @@ skills/     Skills — invoke via the Skill tool
 | [`pr-review`](skills/pr-review/SKILL.md) | skill | Read-only review of one PR at one head SHA for a webhook-triggered routine: guards, four lenses, verify pass, one structured review ([setup](skills/pr-review/SETUP.md)) |
 | [`review-pr`](skills/review-pr/SKILL.md) | skill | Interactive maintainer PR review: takes a PR number or prose and scales from a single worktree verify/fix/merge loop (with `v-deslop`/`v-chaos` panel when non-trivial) to a headroom-aware multi-PR triage swarm ([`SWARM.md`](skills/review-pr/SWARM.md)) |
 | [`macos-scan`](skills/macos-scan/SKILL.md) | skill | Read-only audit of your Mac: autostart items, permissions, extensions, listeners, known-malware traces, packages against OSV and KEV, unused apps, disk space |
+| [`ambition`](skills/ambition/SKILL.md) | skill | Measurement-ratcheted engineering campaigns: 10x-100x speedups, halving a subsystem, mining past fixes into property tests, or proving implicit invariants |
 
 ## Commands
 
@@ -170,6 +171,10 @@ It checks what starts on its own (launchd, helpers, extensions, cron, shell star
 ### [`review-pr`](skills/review-pr/SKILL.md)
 
 Interactive maintainer workflow for incoming GitHub PRs. Takes either a PR number (`#N`) or prose (a topic filter, "review open PRs", a backlog queue) and routes by input size. Single PRs run in an isolated worktree: build, test, run `thebees panel check`, and spin up a cold cross-vendor `v-deslop`/`v-chaos` panel when non-trivial or when signals fire. Simple touch-ups get fixed locally (prompting commit-on-top vs. supersede on external forks based on `maintainerCanModify`), gated, and merged; substantive reviews post directly to GitHub instead of dumping an essay in chat. Queues of 3+ PRs switch to [`SWARM.md`](skills/review-pr/SWARM.md), snapshotting `refs/pr/<N>` and JSON metadata via `scripts/fetch-prs.py` and sizing readers and verifiers dynamically across local inference and `headroom` before handing selected PRs back to the single-PR landing flow.
+
+### [`ambition`](skills/ambition/SKILL.md)
+
+Runs a measurement-ratcheted engineering campaign on a real codebase instead of settling for 10% tweaks. Four modes: `100x` (baseline on production-sized workloads, compute the physics floor, cut whole layers, lock the ceiling with a regression test), `halve` (lock user-visible behavior with E2E/contract tests, then delete >=50% of non-test LOC across atomic green commits), `bug-properties` (mine `git log` fixes into generalized property/differential tests and mutation-prove them), and `invariants` (hunt counterexamples to unstated cross-boundary assumptions and classify each invariant as fixed, proven in types, or guarded). Without a mode, it inspects the repo and proposes the 2-3 highest-leverage bets with rough ceilings first.
 
 ## Contributing
 

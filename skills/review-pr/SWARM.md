@@ -22,7 +22,7 @@ thebees rates
 ```
 
 Use local and cloud capacity smartly instead of hardcoding any account, harness, or model ID:
-- **First-pass readers (sharded by theme)**: check `thebees local` for free local slots (e.g. `omp-studio` or other `local: true` seats). Use `thebees --room "$R" local prefer` and size local reader shards to available free local slots (typically up to 8 concurrent workers when local inference is healthy and has capacity) so bulk diff reading costs $0 cloud quota. Spill overflow shards — or all shards if local is down/saturated — to cloud seats chosen dynamically by `thebees spawn --role simple` / `--role worker` (which weighs `usage --scores` and `thebees rates` automatically).
+- **First-pass readers (sharded by theme)**: check `thebees local` for free local slots (any `local: true` seats configured in `config.yaml`). Use `thebees --room "$R" local prefer` and size local reader shards to available free local slots (typically up to 8 concurrent workers when local inference is healthy and has capacity) so bulk diff reading costs $0 cloud quota. Spill overflow shards - or all shards if local is down/saturated - to cloud seats chosen dynamically by `thebees spawn --role simple` / `--role worker` (which weighs `usage --scores` and `thebees rates` automatically).
 - **Verifiers / escalation desks (1–2 seats)**: let `thebees spawn` pick dynamically via `--role verifier` (for large/architectural/fixable PRs) and `--role verifier-lite` (optional on big queues, for small/UI/close candidates) against `usage --scores` + `config.yaml`, keeping verifiers cross-vendor from the readers and respecting configured headroom policies (reserve floors, draining expiring windows before freshly reset ones). Only pass `--harness` / `--model` if overriding a broken probe.
 - **Cold panel lenses**: spawned via `thebees panel spawn` (Step 4 below), which selects lenses from the preflight and picks cross-vendor seats automatically from `usage --scores` and `config.yaml`.
 - **Coordinator conservation**: route reader handoffs `--to <verifier>` (never `--to coordinator`) so the coordinator wakes only on verifier completions, unresolved escalations, or crashes.
@@ -133,11 +133,10 @@ Include in `.tmp/pr-triage/briefs/RUBRIC.md`:
 
 ## Troubleshooting Seats
 
-1. **Local `omp-studio` returns 401 (`missing or invalid API key`)**:
-   - Check `~/.omp/profiles/swarm-local/agent/models.yml`: local `mlx-serve` requires the Keychain key (`apiKey: "!security find-generic-password -s studio-mlx-serve -w"`).
-   - Keep `compat:` (`thinkingFormat: qwen`, `reasoningDisableMode: qwen-enable-thinking-false`, `replayReasoningContent: true`, `qwenPreserveThinking: true`, `qwenTemplateReasoningEffort: true`) and `thinking: { mode: effort, efforts: [high], requiresEffort: false }` so prefix caching stays warm.
-   - Keep GitHub write commands denied in `~/.omp/profiles/swarm-local/agent/config.yml` (`gh pr merge*`, `gh pr close*`, `gh pr review*`, `gh pr comment*` -> `approval: deny`).
-   - `thebees` requires `seats.<local>.launcher` (if set) to be a single binary word, not `[env, ...]`; omit `launcher` on `omp-studio`.
+1. **Local inference seat returns 401 (`missing or invalid API key`)**:
+   - Check your local profile's `models.yml` (e.g. `~/.omp/profiles/<local-profile>/agent/models.yml`) to confirm the API key command or token matches your local server (`mlx-serve`, `oMLX`, `llama.cpp`, etc.).
+   - Keep GitHub write commands denied in the local reader profile's `config.yml` (`gh pr merge*`, `gh pr close*`, `gh pr review*`, `gh pr comment*` -> `approval: deny`).
+   - `thebees` requires `seats.<local>.launcher` (if set) to be a single binary word, not `[env, ...]`; omit `launcher` when not needed.
 2. **Claude seat blocked (`Not logged in · Please run /login`) when spawned from a custom-`HOME` wrapper**:
    - Wrappers that override `HOME` (e.g. secondary harness profiles) hash `CLAUDE_CONFIG_DIR="$HOME/.claude-*"` to a different macOS Keychain entry.
    - In `~/.config/thebees/config.yaml`, pin `HOME=/Users/<user>` in the Claude seat launchers (`env HOME=/Users/<user> ...`), then run `thebees unblock <seat> && thebees doctor`.

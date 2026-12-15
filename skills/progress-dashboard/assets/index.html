@@ -123,7 +123,7 @@
 // Renders window.DASH from state.js (written by dash.py). file:// cannot fetch JSON,
 // so state is re-read by re-injecting a cache-busted <script> every 10 s.
 const REFRESH_MS = 10000;
-let ARCH_OPEN = false;  // the answered-questions archive stays as Sam left it across refreshes
+let ARCH_OPEN = false;  // keep answered-questions archive toggle across refreshes
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const LABEL = { done: "Done", doing: "In progress", todo: "To do", blocked: "Blocked", skipped: "Skipped",
   on_track: "On track", at_risk: "At risk", finished: "Finished", default: "Using default", answered: "Answered", waiting: "Waiting" };
@@ -282,7 +282,7 @@ function load(force) {
   const s = document.createElement("script");
   s.id = "state";
   s.src = "state.js?t=" + Date.now();
-  // Don't redraw over an answer Sam is typing.
+  // Don't redraw while the user is typing an answer.
   const typing = () => !force && [...document.querySelectorAll("input[data-qa]")].some(i => i === document.activeElement || i.value);
   s.onload = s.onerror = () => { if (window.DASH && !typing()) render(window.DASH); };
   if (old) old.remove();

@@ -15,16 +15,16 @@ Dashboard dir: --dir, else $DASH_DIR, else <git toplevel>/.dashboard/<name>
   dash.py start N    (marks N doing, any other doing task goes back to todo unless --keep)
   dash.py done N [--detail D]                      STATUS: todo doing done blocked skipped
   dash.py ask "Question?" --default "What I do meanwhile"   -> prints question id
-  dash.py answer QID "Sam's answer"                dash.py inbox   (answers Sam gave on the page)
+  dash.py answer QID "user answer"                 dash.py inbox   (answers typed on the page)
   dash.py withdraw QID   (drop a question that no longer applies)
   dash.py block "What is stuck" -> prints id       dash.py unblock BID
   dash.py ship "Deliverable" [--link URL]          dash.py log "One line of activity"
   dash.py metric "Label" VALUE [--total N] [--note T]   (max 2 shown; --rm to remove)
   dash.py status on_track|at_risk|blocked|finished   dash.py set [--title T] [--short S] [--context C] [--repo R]
   dash.py show   (prints a one-screen text summary)   dash.py path   (prints index.html path)
-  dash.py serve [--port P]   (serves the page on 127.0.0.1 so Sam can answer questions on it)
+  dash.py serve [--port P]   (serves the page on 127.0.0.1 so the user can answer questions on it)
 
-Answers Sam types on the served page are printed to stderr by the next dash.py command.
+Answers typed on the served page are printed to stderr by the next dash.py command.
 """
 import argparse, fcntl, json, os, re, shutil, subprocess, sys, tempfile, zlib
 from datetime import datetime
@@ -313,10 +313,10 @@ def main():
 
 
 def report_inbox(s):
-    """Print answers Sam gave on the page since the last command (stderr, so >/dev/null keeps them)."""
+    """Print answers typed on the page since the last command (stderr, so >/dev/null keeps them)."""
     new = [q for q in s["questions"] if q.get("unread")]
     for q in new:
-        print(f"ANSWER FROM SAM {q['id']}: {q['q']}\n  -> {q['answer']}", file=sys.stderr)
+        print(f"ANSWER FROM USER {q['id']}: {q['q']}\n  -> {q['answer']}", file=sys.stderr)
         q["unread"] = False
     return bool(new)
 
@@ -356,7 +356,7 @@ def serve(d, port):
                 if q is None:
                     self.send_error(404); return
                 q.update(status="answered", answer=answer, answered_at=now(), unread=True, via="dashboard")
-                st.s["log"] = (st.s["log"] + [{"text": f"Sam answered {qid} on the dashboard", "at": now()}])[-50:]
+                st.s["log"] = (st.s["log"] + [{"text": f"User answered {qid} on the dashboard", "at": now()}])[-50:]
                 st.save()
             self.send_response(204); self.end_headers()
 

@@ -39,7 +39,7 @@ The first argument picks a preset from `presets/`; the default is `review`. Read
 
 ## Cost check first
 
-A fork inherits this session's model; the `model` parameter is ignored. On an expensive model, N forks cost N agents' output at that rate, though their input mostly comes from cache. On Opus-class models, say the preset, model and N and confirm before dispatching. On a cheap profile (ds4, Haiku) dispatch without asking.
+A fork inherits this session's model; the `model` parameter is ignored. On an expensive model, N forks cost N agents' output at that rate, though their input mostly comes from cache. On Opus-class models, say the preset, model and N and confirm before dispatching. On a cheap model profile (Haiku, DeepSeek) dispatch without asking.
 
 ## Phase 1: recon (this session)
 

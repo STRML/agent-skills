@@ -68,7 +68,7 @@ one, then the rest  fork first request: read 209K  write <1K    (forks 2..4)
 - Sizes in tokens are bytes divided by 4.
 - Distinct issues are clustered by file and line distance (same file, within 10 lines), which can merge two nearby bugs or split one.
 - Seeded recall did not separate configurations: every run found 2-5 of the 12 seeded bugs, and 5 seeded bugs were never found by any run. Several reverted fixes are hard to see as bugs without the original issue thread.
-- Costs come from per-token rates fitted on 21 runs whose CLI reported both usage and cost (input $2, cache write $4, cache read $0.10, output $10 per million; the fit reproduced every reported cost). The break-even N assumes a model's rates scale together, so it should hold for other models; ds4 and other providers' caching was not measured.
+- Costs come from per-token rates fitted on 21 runs whose CLI reported both usage and cost (input $2, cache write $4, cache read $0.10, output $10 per million; the fit reproduced every reported cost). The break-even N assumes a model's rates scale together, so it should hold for other models; other providers' caching was not measured.
 
 ## Rerun it
 

@@ -6,6 +6,8 @@ argument-hint: "[review|cleanup|simplify|security] [N lenses] [path, subsystem o
 
 # /fanout: map once, fork by method, triage in one place
 
+*(For PR diffs when `thebees` and Redis are installed, prefer `thebees panel spawn` for cross-vendor verification and isolated worktrees. Use `fanout` for single-harness cached whole-repo audits - `review`, `cleanup`, `security` - or setups without `thebees`.)*
+
 ```
 recon (this session, facts only) ─▶ map of the code, now in context
   ├─▶ fork 1 alone      ─▶ warms the prompt cache with that map

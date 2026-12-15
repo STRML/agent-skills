@@ -25,7 +25,7 @@ Run it without asking when a session longer than about two hours concludes, befo
 
 3. **Sweep in priority order:** this-session threads first (freshest provenance), then same-area threads, then the rest. If the list is long, present the same-area and this-session candidates and say why the others stay open instead of skipping them silently.
 
-4. **Ask for human decisions in one batch.** Collect every issue where the disposition is the owner's call (wontfix or fix, now or later, keep open as a reminder) and put them together in one `AskUserQuestion` call, each with a recommended default. Never close a wontfix without the owner's word. Never mass-close policy-decision tickets: they are reminders, not debt.
+4. **Ask for human decisions in one batch.** Collect every issue where the disposition is the owner's call (wontfix or fix, now or later, keep open as a reminder) and present them together in one batched prompt, each with a recommended default. Never close a wontfix without the owner's word. Never mass-close policy-decision tickets: they are reminders, not debt.
 
 5. **Close with evidence comments.** Each closing comment states:
    - what resolved the issue and when,
@@ -37,10 +37,10 @@ Run it without asking when a session longer than about two hours concludes, befo
 6. **Git loose ends:**
    - `git status --porcelain` for a dirty tree. Report everything: stash with a named message or commit, and list any stash left behind in the final output.
    - Unpushed commits on the working branch (`git log origin/<branch>..HEAD`).
-   - Worktrees this session created (`.claude/worktrees/*`, `.worktrees/*`). Remove only those. Report foreign or host-owned worktrees and leave them alone.
+   - Worktrees this session created (e.g. `.worktrees/*`, `.claude/worktrees/*`, or sibling `*-worktrees/*`). Remove only those. Report foreign or host-owned worktrees and leave them alone.
    - Scratch files in `/tmp` that a committed script references (copied payloads, generated manifests). If a committed provenance comment points at a `/tmp` path, say where the durable copy lives.
 
-7. **Doc drift.** If the session changed behavior that CLAUDE.md, codemaps, the README, or issue bodies describe, either update the doc now or name the contradiction in the report. Do not leave a doc claiming the old state.
+7. **Doc drift.** If the session changed behavior that `AGENTS.md`, `CLAUDE.md`, codemaps, the README, or issue bodies describe, either update the doc now or name the contradiction in the report. Do not leave a doc claiming the old state.
 
 8. **Harvest.** List what this session built or learned that disappears when it closes, and offer it as one batch with a recommendation:
    - Scripts, harnesses, and fixtures in the scratchpad or `/tmp` that answered a question someone will ask again. Move them somewhere durable (a scripts directory, the repo's `tools/`) and point to them from the doc a future session reads first.
@@ -51,7 +51,7 @@ Run it without asking when a session longer than about two hours concludes, befo
    - Closed: a table of issue, one-line reason, and the named evidence source.
    - Remains: a grouped list with one line on why each issue stays open (owner decision, needs focused work, deliberate reminder).
 
-10. **Learning capture.** If the session produced a gotcha or convention that applies beyond the repo it happened in, suggest saving it with whatever learnings mechanism the user has (a `session-learnings` skill, a shared notes repo). A rule about one repo's code goes to that repo's CLAUDE.md in step 8 instead. If nothing qualifies, skip this step without comment. Make at most one suggestion and let the user decide.
+10. **Learning capture.** If the session produced a gotcha or convention that applies beyond the repo it happened in, suggest saving it via `compound` (or your global rules file). A rule about one repo's code goes to that repo's `AGENTS.md` / `CLAUDE.md` in step 8 instead. If nothing qualifies, skip this step without comment. Make at most one suggestion and let the user decide.
 
 ## Traps
 
@@ -65,4 +65,4 @@ Run it without asking when a session longer than about two hours concludes, befo
 ## Companion skills
 
 - A handoff skill, if you have one, for when a next session continues this work. That is continuation, where this skill is closure.
-- A session-learnings skill, if you have one, for step 10.
+- `compound` for step 10.

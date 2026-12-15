@@ -1,7 +1,7 @@
 ---
 name: commit-and-verify
-description: Pre-commit verification workflow. Use before any commit to ensure tests pass, linting is clean, and the commit message is meaningful. Replaces manual "commit" requests with a verified workflow. Triggers — "commit", "push", "ship it", "ship", "commit and push", "ready to commit/push". Invoke on intent to ship, not at commit time.
-version: "1.2.0"
+description: Pre-commit verification workflow. Use before any commit to ensure tests pass, linting is clean, and the commit message is meaningful. Replaces manual "commit" requests with a verified workflow. Triggers - "commit", "push", "ship it", "ship", "commit and push", "ready to commit/push". Invoke on intent to ship, not at commit time.
+version: "1.3.0"
 ---
 
 # Commit and Verify
@@ -10,73 +10,53 @@ Never commit blind. Always verify quality first.
 
 ## First: which repo?
 
-The probes below run in the **session working directory**, which is frequently not the
-repo being committed. In many agent harnesses the shell cwd resets to the launch directory after
-every command, so `cd <repo> && git commit` does not persist either.
-
-If a probe reports `NOT-A-REPO`, or the user named a repo elsewhere, set `REPO` to that
-absolute path and prefix **every** git command in this skill with `git -C "$REPO"`:
+The session working directory is often not the repo being committed, and in many agent harnesses shell `cwd` resets after each command. Verify you are in the target repo; if not, set `REPO` to its absolute path and prefix **every** git command with `git -C "$REPO"`:
 
 ```bash
-REPO=/absolute/path/to/repo
-git -C "$REPO" status --porcelain
+git -C "$REPO" rev-parse --show-toplevel
 ```
 
-An empty or `NOT-A-REPO` probe means "look elsewhere", not "nothing to commit". Do not
-skip the skill because the probes came back empty, and do not try to `cd` your way out.
+Do not skip this workflow if the launch directory is not a git repo, and do not rely on `cd` persisting across tool calls.
 
 ## Workflow
 
-**1. Check for pre-commit hooks** (Husky, lint-staged, etc.)
-- If hooks run tests/lint on commit, **skip manual test/lint runs** — they'll be duplicated.
-- If no hooks, run tests and lint in parallel before staging.
+1. **Check for pre-commit hooks** (`.git/hooks/`, Husky, lint-staged, `pre-commit`).
+   - If hooks run tests and lint on commit, skip redundant manual runs.
+   - Otherwise run tests and lint in parallel before staging.
 
-**2. Review changes**
+2. **Review changes and match commit style:**
+   ```bash
+   git status -sb
+   git diff HEAD | head -n 200
+   git log --oneline -5
+   ```
+   Check for debug leftovers (`console.log`, `debugger`, `breakpoint()`), secrets/credentials, and unintended files.
 
-### git status
-!`git rev-parse --git-dir >/dev/null 2>&1 && git status 2>&1 || echo "NOT-A-REPO: the cwd is not a git repository. Set REPO to the target repo and prefix every git command below with git -C and that path."`
+3. **Fix failures before committing:**
+   - Tests fail -> fix, re-run, confirm green.
+   - Lint fails -> run auto-fix, resolve remainder, confirm clean.
+   - Never commit broken code.
 
-### git diff (staged + unstaged)
-!`git rev-parse --git-dir >/dev/null 2>&1 && git diff HEAD 2>&1 | head -200 || echo "(skipped: not a git repository in cwd)"`
+4. **Stage selectively and commit** (this skill owns the commit; do not hand back for a manual commit):
+   ```bash
+   git add <specific-files>   # never `git add .`
+   git commit -m "<type>: <description>" -m "<optional body: why, not what>"
+   ```
+   Use repeated `-m` flags (one per paragraph) instead of shell heredocs (`<<EOF`) or `/tmp` message files, which some sandboxes block.
 
-Check for: debug code (`console.log`, `debugger`), secrets/credentials, unintended files.
+5. **Push only if explicitly requested.**
 
-**3. Fix failures before committing**
-- Tests fail → fix, re-run, confirm passing
-- Lint fails → run `--fix`, fix remainder, confirm clean
-- Never commit broken code
-
-**4. Stage selectively and commit — the skill owns this step**
-
-Once invoked, drive the commit through to completion here; do NOT hand back to a manual
-`git add`/`git commit` afterward (the skill owns the commit).
-
-```bash
-git add <specific-files>   # never `git add .`
-git commit -m "<type>: <description>" -m "<optional body: why, not what>"
-```
-
-Use **repeated `-m` flags**, one per paragraph, for every message, however long. Git
-joins them with blank lines. A quoted `-m` string may contain literal newlines, so a
-bulleted paragraph stays one flag. Do not use a `<<EOF` heredoc (the sandbox blocks
-it), and do not write the message to a file in `/tmp` for `git commit -F`. No `cat`/`sed` hacks either.
-
-**5. Push only if explicitly requested**
-
-### Recent commits (match style)
-!`git rev-parse --git-dir >/dev/null 2>&1 && git log --oneline -5 2>&1 || echo "(skipped: not a git repository in cwd; run git log --oneline -5 with git -C and the repo path)"`
-
-## Commit Message Types
+## Commit message types
 
 `feat` · `fix` · `refactor` · `style` · `docs` · `test` · `chore`
 
-Good: `fix: prevent crash when user has no profile photo`
-Bad: `update`, `fix stuff`, `WIP`
+- Good: `fix: prevent crash when user has no profile photo`
+- Bad: `update`, `fix stuff`, `WIP`
 
-## Anti-Patterns
+## Anti-patterns
 
 - Committing without verification
-- `git add .` — be selective
-- Vague messages
-- Committing secrets
-- Force-pushing to main without explicit request
+- Blanket staging (`git add .`)
+- Vague commit messages
+- Committing secrets or debug leftovers
+- Force-pushing to `main` without explicit request

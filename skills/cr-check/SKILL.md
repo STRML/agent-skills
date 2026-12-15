@@ -1,6 +1,6 @@
 ---
 name: cr-check
-description: Fetch or poll a CodeRabbit review on a GitHub PR and return ONLY the condensed, filtered findings (no analysis chains / prompt blocks / run-info). Use for any CodeRabbit (CR) question: what it said, looping on or re-requesting a review after a push, or gating a merge on the bot.
+description: Fetch, poll, or clear a CodeRabbit review on a GitHub PR down to APPROVED. Returns only condensed findings (no analysis chains / prompt blocks / run-info) and sets the policy for addressing actionable, nitpick, and duplicate comments across rounds. Use for any CodeRabbit (CR) task: reading findings, re-requesting after a push, clearing every nitpick to APPROVED, or gating a merge on the bot.
 version: "1.3.0"
 ---
 
@@ -66,19 +66,27 @@ The re-trigger is mandatory, so this can't be a passive poll. A capped run is dr
 
 When the wait is longer than the work can afford (the cap outlasts it, or re-trips; cr-check gives up after 5 waits), gate the merge on another review you trust on HEAD instead, and say which one in the merge body. Don't write "Reviewed by CodeRabbit (APPROVED)" when it wasn't. If a real CodeRabbit review lands first, address it too. The two catch different things, so when the wait is affordable, waiting for CodeRabbit as well is the more complete gate.
 
-## Clearing the gate after CHANGES_REQUESTED
+## Driving a PR to APPROVED (address every finding)
 
-After pushing fixes, just wait: the incremental re-review runs automatically on a push. It only shows "Review skipped" after 5+ pushes since the last review. If the review is paused, `gh pr comment <PR#> --body "@coderabbitai resume"`; don't escalate to a full review for that. `@coderabbitai full review` re-reads the whole PR; reserve it for a stuck gate (no review lands on HEAD after waiting, or the aggregate decision stays wedged despite a clean incremental pass), and never after an APPROVED.
+CodeRabbit posts feedback in three buckets:
+
+1. **Actionable comments**: line-level `Potential issue` / severity findings. Reproduce with a failing test first, then fix.
+2. **Nitpick comments**: line-level or collapsed under `Nitpick comments` in the review body. They do not block merge alone, but leaving them unresolved keeps the review state `COMMENTED` instead of `APPROVED`. Fix them, or leave a one-line PR reply explaining why you skipped one.
+3. **Duplicate / outside-diff-range comments**: collapsed in the review body (also read `gh pr view <n> --json reviews --jq '.reviews|last|.body'`). Usually an earlier fix was incomplete; fix each finding as a class across all sibling occurrences in the same push.
 
 Loop to get to APPROVED:
 
-1. Push fixes, then `cr-check --wait` (or poll until the latest review's commit equals HEAD). The incremental review arrives on its own.
-2. If it's paused: `@coderabbitai resume`. If skipped (5+ pushes) or wedged: `@coderabbitai review` (incremental) before reaching for `full review`.
-3. Resolve stale inline threads whose line didn't change. They don't auto-outdate and can keep the decision stuck. Pass GraphQL as a file (`gh api graphql -F query=@q.graphql`) so the shell doesn't mangle `{}` and `()`:
-   - query: `reviewThreads(first:50){nodes{id isResolved path line}}`, then keep `isResolved==false`
+1. Push fixes, then wait for the incremental review (`<skill-dir>/scripts/cr-check.sh <pr> --since <last-sha> --wait`). It runs automatically on push (shows "Review skipped" only after 5+ pushes).
+2. If paused: `gh pr comment <PR#> --body "@coderabbitai resume"`. If skipped (5+ pushes) or wedged: `@coderabbitai review` before reaching for `@coderabbitai full review` (never after APPROVED).
+3. Resolve stale inline threads whose line did not change (they do not auto-outdate and can keep the decision stuck). Pass GraphQL as a file (`gh api graphql -F query=@q.graphql`):
+   - query: `reviewThreads(first:50){nodes{id isResolved path line}}`, filter `isResolved==false`
    - mutation: `resolveReviewThread(input:{threadId:"PRRT_..."}){thread{isResolved}}`
-   - If CodeRabbit already finished HEAD as `NEUTRAL` waiting on open threads (`"N CodeRabbit review threads are still open and must be resolved first"`), resolving the threads alone does not re-trigger an approval event; post `gh pr comment <PR#> --body "@coderabbitai approve"` to get `APPROVED` on HEAD without triggering a full re-review.
-4. Profile note: some review profiles post APPROVED directly on a clean pass. The CHILL profile posts COMMENTED, so a stale CHANGES_REQUESTED must be dismissed with `gh api -X PUT repos/<o>/<r>/pulls/<n>/reviews/<id>/dismissals -f message=... -f event=DISMISS`.
+   - If CodeRabbit finished HEAD as `NEUTRAL` waiting on open threads, resolving threads alone does not re-trigger approval; post `gh pr comment <PR#> --body "@coderabbitai approve"` to get `APPROVED` on HEAD without a full re-review.
+4. Profile note: the CHILL profile posts `COMMENTED` on a clean pass, so dismiss any stale `CHANGES_REQUESTED` via `gh api -X PUT repos/<o>/<r>/pulls/<n>/reviews/<id>/dismissals -f message=... -f event=DISMISS`.
+
+Stopping conditions:
+- Done when `HEAD verdict` reads `APPROVED` on HEAD and no new line-level comments landed since the last push (or only explicitly declined style nits remain, each with a one-line reply). A `COMMENTED` state with unresolved nitpicks is not done.
+- **Stop at three rounds.** If round 3 still posts findings, stop, group every finding across all rounds by root mistake, name what would have caught each group in round 1, and report counts with a recommendation (merge with follow-up issues, one more round, or redesign). Let the user decide.
 
 ## Watch out
 

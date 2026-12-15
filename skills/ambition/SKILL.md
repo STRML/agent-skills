@@ -12,8 +12,9 @@ description: >-
 # Ambition
 
 Reasonable prompts produce 10% tweaks. Slightly delusional prompts force you to compute the
-physics floor and delete whole layers of unnecessary work. Unlike `/rethink` (read-only),
-`/ambition` executes on the real repo with a hard measurement ratchet and zero regressions.
+physics floor and delete whole layers of unnecessary work. Unlike a read-only architectural
+rethink, `/ambition` executes on the real repo with a hard measurement ratchet and zero
+regressions.
 
 If the user gives no mode, inspect the repo for 2 minutes, propose the 2-3 highest-leverage
 bets with rough ceilings, let them pick, and execute.
@@ -35,8 +36,8 @@ bets with rough ceilings, let them pick, and execute.
 ### `bug-properties` - Turn every bug ever fixed into a property test
 - Mine `git log --grep="fix"` and closed issues; read real diffs (top 15-40 substantive fixes).
 - Cluster by violated invariant (round-trip, state transitions, monotonicity, cache invalidation, layout bounds).
-- Generalize each cluster into property/differential tests (`oracle-tests`), not single-input examples.
-- Mutation-prove (`mutation-proof-a-test-suite`) that reverting the fix fails the test.
+- Generalize each cluster into property or differential tests (e.g. fast-check, Hypothesis, proptest; or `oracle-tests` if installed), not single-input examples.
+- Mutation-prove (seed one revert per run, or use `mutation-proof-a-test-suite` if installed) that reverting the fix fails the test.
 
 ### `invariants` - Find implicit invariants, prove them or find counterexamples
 - Inventory unstated cross-boundary assumptions: ordering, cancellation/lifecycle, lock/actor isolation, resource caps, persistence migration, conservation.

@@ -878,11 +878,11 @@ warn_stale_head_if_not_waiting() {
     --jq "[.[] | select(.user.login | test(\"coderabbit\"; \"i\"))] | sort_by(.submitted_at) | last | .commit_id // empty" 2>/dev/null) || { mark_api_failed; return 0; }
   if cr_check_pending; then
     echo "cr-check: ⚠ a CodeRabbit review is IN PROGRESS on HEAD ${PR_HEAD:0:8}; you are not waiting on it." >&2
-    echo "cr-check:   nothing will notify you when it lands — re-run: cr-check $PR --wait  (with run_in_background)." >&2
+    echo "cr-check:   nothing will notify you when it lands - re-run: cr-check $PR --wait (in the background)." >&2
   elif [ -n "$rc" ] && [ "$rc" != "$PR_HEAD" ]; then
     echo "cr-check: ⚠ HEAD ${PR_HEAD:0:8} is NOT yet reviewed (latest CR review is on ${rc:0:8})." >&2
-    echo "cr-check:   if you just pushed, the incremental review is coming but won't notify you —" >&2
-    echo "cr-check:   re-run: cr-check $PR --wait  (with run_in_background) to be pinged when it settles." >&2
+    echo "cr-check:   if you just pushed, the incremental review is coming but won't notify you -" >&2
+    echo "cr-check:   re-run: cr-check $PR --wait (in the background) to be pinged when it settles." >&2
   fi
 }
 

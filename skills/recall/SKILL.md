@@ -5,7 +5,7 @@ description: Use when searching past Claude Code, OMP, Codex, or agy (Antigravit
 
 # recall — Unified Session Memory (SQLite + FTS5)
 
-Searches every **Claude Code** (`~/.claude*`), **OMP** (`~/.omp`), **Codex** (`~/.codex*`), and **agy** (`~/.gemini/antigravity-cli`) session via a single local SQLite 3 + FTS5 index (`~/Library/Caches/search-sessions/sessions.sqlite` on macOS / `~/.cache/search-sessions/sessions.sqlite` on Linux) exposed by `search-sessions`.
+Searches every **Claude Code** (`~/.claude*`), **OMP** (`~/.omp`), **Codex** (`~/.codex*`), and **agy** (`~/.gemini/antigravity-cli`) session via a single local SQLite 3 + FTS5 index (`~/Library/Caches/search-sessions/sessions.sqlite` on macOS / `~/.cache/search-sessions/sessions.sqlite` on Linux) exposed by [`search-sessions`](https://github.com/sinzin91/search-sessions).
 
 Mirrors the Bitter Lesson raw-log pattern: **zero LLM compression at ingest time**, incremental byte-offset sync, and closed-loop retrieval via four read-only commands (`list`, `fts`, `read`, `sql`).
 
@@ -40,7 +40,7 @@ search-sessions sync --rebuild              # full rebuild from scratch
 ### `list` — browse sessions chronologically
 ```bash
 search-sessions list --since yesterday
-search-sessions list --harness codex --project mlx-serve --limit 20
+search-sessions list --harness codex --project my-app --limit 20
 search-sessions list --include-subagents --date today --json
 ```
 

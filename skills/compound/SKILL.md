@@ -26,9 +26,14 @@ If preconditions are not met, say so and stop.
 
 ## Where notes go
 
-- **Project-specific root cause or guardrail**: append a concise bullet to the repo's `AGENTS.md` or `CLAUDE.md` (match whichever file the repo already uses), or write a short ADR under `docs/adr/` if it is an architectural decision.
+- **Project-specific root cause, non-obvious command, or guardrail**: check `ls AGENTS.md CLAUDE.md .claude/CLAUDE.md 2>/dev/null` and update whichever file the repo already uses (create `AGENTS.md` at the root only if none exists), or write a short ADR under `docs/adr/` if it is an architectural decision.
 - **Cross-repo tool or runtime gotcha**: append to your global agent rules file (for example `~/.agents/AGENTS.md`, `~/.claude/CLAUDE.md`, or `~/.gemini/GEMINI.md`).
 - Do not write to retired per-project scratchpad files (`~/.claude/projects/*/memory/MEMORY.md`).
+
+### Filter (what earns a line vs. what to skip)
+
+- **Keep:** user corrections, commands that differ from defaults, generated/legacy directory traps, non-obvious invariants that cost a retry.
+- **Skip:** generic advice ("write clean code"), obvious framework defaults, temporary debugging notes, or content duplicated from `README.md`.
 
 ## Execution
 

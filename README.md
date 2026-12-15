@@ -2,21 +2,18 @@
   <img src="assets/logo.png" alt="agent-skills" width="100%" />
 </p>
 
-18 coding-agent skills and 2 slash commands I actually use across Claude Code, Codex, OMP, and agy. Everything here is MIT-licensed. Symlink what earns its keep; ignore the rest.
+15 coding-agent skills I actually use across Claude Code, Codex, OMP, and agy. MIT-licensed. Symlink what earns its keep; ignore the rest.
 
 ## Install
 
 ```bash
 git clone git@github.com:STRML/agent-skills.git
 
-# Skills -> ~/.agents/skills/ (or your harness's skills directory)
+# Symlink any skill into ~/.agents/skills/ (or your harness's skills directory)
 ln -s "$(pwd)/agent-skills/skills/deslop" ~/.agents/skills/deslop
-
-# Slash commands -> ~/.claude/commands/ (or your harness's commands directory)
-ln -s "$(pwd)/agent-skills/commands/code-cleanup.md" ~/.claude/commands/code-cleanup.md
 ```
 
-Slash commands load immediately. Most harnesses pick up new skills after a session restart.
+Most harnesses pick up newly symlinked skills after a session restart.
 
 <p align="center">
   <img src="assets/overview.png" alt="agent-skills architecture and workflow overview" width="100%" />
@@ -24,43 +21,38 @@ Slash commands load immediately. Most harnesses pick up new skills after a sessi
 
 ## Review and PRs
 
-| Name | Type | What it does | Needs |
-|---|---|---|---|
-| [`review-pr`](skills/review-pr/SKILL.md) | skill | Interactive maintainer PR workflow: single-PR worktree verify/fix/merge loop, or multi-PR `thebees` triage room ([`SWARM.md`](skills/review-pr/SWARM.md)) | `gh`, `python3` (`thebees` optional) |
-| [`pr-review`](skills/pr-review/SKILL.md) | skill | Read-only single-SHA PR review for webhook routines: prompt-injection guards, four lenses, one structured verdict ([setup](skills/pr-review/SETUP.md)) | `gh` |
-| [`cr-check`](skills/cr-check/SKILL.md) | skill | Fetch, wait on, or re-trigger a CodeRabbit review; strips analysis chains and prompt blocks down to <5 KB of findings | `gh`, `jq` |
-| [`coderabbit-new`](skills/coderabbit-new/SKILL.md) | skill | Take a PR to CodeRabbit `APPROVED` by clearing actionable comments, nitpicks, and duplicates round after round via `cr-check` | `cr-check` |
-| [`/check-pr-reviews`](commands/check-pr-reviews.md) | command | Read every human and bot comment on the current branch's PR, verify against current code, fix valid items, report skips | `gh` |
+| Skill | What it does | Needs |
+|---|---|---|
+| [`review-pr`](skills/review-pr/SKILL.md) | Interactive maintainer PR workflow: single-PR worktree verify/fix/merge loop, or multi-PR `thebees` triage room ([`SWARM.md`](skills/review-pr/SWARM.md)) | `gh`, `python3` (`thebees` optional) |
+| [`pr-review`](skills/pr-review/SKILL.md) | Read-only single-SHA PR review for webhook routines: prompt-injection guards, four lenses, one structured verdict ([setup](skills/pr-review/SETUP.md)) | `gh` |
+| [`cr-check`](skills/cr-check/SKILL.md) | Fetch, poll, or re-trigger CodeRabbit (<5 KB stripped findings) and drive PRs to `APPROVED` across actionable, nitpick, and duplicate rounds (3-round cap) | `gh`, `jq` |
 
 ## Code quality and deep work
 
-| Name | Type | What it does | Needs |
-|---|---|---|---|
-| [`deslop`](skills/deslop/SKILL.md) | skill | Strip AI tells, dead code, comment noise, diary prose, and defensive/abstraction bloat from a diff, file, or doc | `git` (`thebees` optional) |
-| [`ambition`](skills/ambition/SKILL.md) | skill | Measurement-ratcheted campaigns on a real repo: `100x` speedups, `halve` a subsystem, `bug-properties`, or `invariants` | `git` |
-| [`fanout`](skills/fanout/SKILL.md) | skill | Map the repo once, launch staggered forked lenses from a preset (`review`, `cleanup`, `simplify`, `security`), triage in one place | forked subagents |
-| [`/code-cleanup`](commands/code-cleanup.md) | command | Run `fanout`'s 8-lens `cleanup` preset and apply fixes one verified commit per concern | `fanout` |
-| [`scan-diff`](skills/scan-diff/SKILL.md) | skill | Cheap Haiku first-pass bug and security scan of the current git diff; skips style and formatting | `git` |
-| [`commit-and-verify`](skills/commit-and-verify/SKILL.md) | skill | Check repo hooks, secrets, and debug leftovers, stage selectively, write a Conventional Commit; pushes only when asked | `git` |
-| [`visual-css-refinement`](skills/visual-css-refinement/SKILL.md) | skill | Before/after screenshot loop for CSS and UI work across responsive breakpoints | browser screenshot tool |
+| Skill | What it does | Needs |
+|---|---|---|
+| [`deslop`](skills/deslop/SKILL.md) | Strip AI tells, low-signal/stale comments, dead code, diary prose, and defensive/abstraction bloat from a diff, file, or doc | `git` (`thebees` optional) |
+| [`ambition`](skills/ambition/SKILL.md) | Measurement-ratcheted campaigns on a real repo: `100x` speedups, `halve` a subsystem, `bug-properties`, or `invariants` | `git` |
+| [`fanout`](skills/fanout/SKILL.md) | Map a repo once, launch staggered forked lenses (`review`, `cleanup`, `simplify`, `security`), triage in one place. For PR diffs with `thebees` + Redis, prefer `thebees panel spawn` | forked subagents |
+| [`commit-and-verify`](skills/commit-and-verify/SKILL.md) | Check repo hooks, secrets, and debug leftovers, stage selectively, write a Conventional Commit; pushes only when asked | `git` |
+| [`visual-css-refinement`](skills/visual-css-refinement/SKILL.md) | Before/after screenshot loop for CSS and UI work across desktop, tablet, and mobile breakpoints | CLI screenshot tool |
 
 ## Memory and session lifecycle
 
-| Name | Type | What it does | Needs |
-|---|---|---|---|
-| [`update-codemaps`](skills/update-codemaps/SKILL.md) | skill | Generate or incrementally refresh token-lean architecture maps in `codemaps/` (<=120-line router, <=40 KB total) with 11 language references | `git` (`graphify` optional) |
-| [`recall`](skills/recall/SKILL.md) | skill | Search past Claude Code, OMP, Codex, and agy sessions via local SQLite + FTS5 (`list`, `fts`, `read`, `sql`) | [`search-sessions`](https://github.com/sinzin91/search-sessions) |
-| [`compound`](skills/compound/SKILL.md) | skill | Distill a hard-won fix's root cause into `AGENTS.md` / `CLAUDE.md`, `docs/adr/`, or global rules | none |
-| [`session-learnings`](skills/session-learnings/SKILL.md) | skill | Capture non-obvious session gotchas into `AGENTS.md` / `CLAUDE.md` before `/clear` or compaction | none |
-| [`session-close-sweep`](skills/session-close-sweep/SKILL.md) | skill | End-of-session audit: check open GitHub issues against `origin/main` and prod, inspect git state and worktrees, flag drifted docs | `gh`, `git` |
-| [`progress-dashboard`](skills/progress-dashboard/SKILL.md) | skill | Live local HTML status page (`dash.py`, 10s refresh) for long runs: tasks, dependency flow, open questions with defaults, blockers | `python3` (stdlib) |
-| [`migrate-to`](skills/migrate-to/SKILL.md) | skill | Fork a live Claude Code session (repo, dirty files, `.env`, transcript) onto another host over SSH + tmux + cmux | `cmux`, `jq`, `tmux`, `rsync` |
+| Skill | What it does | Needs |
+|---|---|---|
+| [`update-codemaps`](skills/update-codemaps/SKILL.md) | Generate or incrementally refresh token-lean architecture maps in `codemaps/` (<=120-line router, <=40 KB total) with 11 language references | `git` (`graphify` optional) |
+| [`recall`](skills/recall/SKILL.md) | Search past Claude Code, OMP, Codex, and agy sessions via local SQLite + FTS5 (`list`, `fts`, `read`, `sql`) | [`search-sessions`](https://github.com/sinzin91/search-sessions) |
+| [`compound`](skills/compound/SKILL.md) | Distill verified root causes, corrections, and non-obvious commands into `AGENTS.md` / `CLAUDE.md`, `docs/adr/`, or global rules | none |
+| [`session-close-sweep`](skills/session-close-sweep/SKILL.md) | End-of-session audit: verify open GitHub issues against `origin/main` and prod, inspect git state and worktrees, flag drifted docs | `gh`, `git` |
+| [`progress-dashboard`](skills/progress-dashboard/SKILL.md) | Live local HTML status page (`dash.py`, 10s refresh) for long runs: tasks, dependency flow, open questions with defaults, blockers | `python3` (stdlib) |
+| [`migrate-to`](skills/migrate-to/SKILL.md) | Fork a live Claude Code session (repo, dirty files, `.env`, transcript) onto another host over SSH + tmux + cmux | `cmux`, `jq`, `tmux`, `rsync` |
 
 ## Host audit
 
-| Name | Type | What it does | Needs |
-|---|---|---|---|
-| [`macos-scan`](skills/macos-scan/SKILL.md) | skill | Read-only Mac audit: autostart persistence, TCC permissions, browser extensions, network listeners, 55 malware paths, offline OSV/KEV package checks, unused apps, allocated disk space | macOS, `bash`, `python3` |
+| Skill | What it does | Needs |
+|---|---|---|
+| [`macos-scan`](skills/macos-scan/SKILL.md) | Read-only Mac audit: autostart persistence, TCC permissions, browser extensions, network listeners, 55 malware paths, offline OSV/KEV package checks, unused apps, allocated disk space | macOS, `bash`, `python3` |
 
 ## Under the hood
 
@@ -68,7 +60,7 @@ Notes on the skills with real architecture, hard budgets, or measured benchmarks
 
 ### `deslop`
 
-Targets five buckets: AI-tell prose and narrated comments, low-signal/stale comments (delete "what" docstrings and unverified control-flow comments by default; keep only terse *why* invariants, non-obvious mechanics, boundary contracts, and load-bearing pragmas), review-round diary artifacts, unused code and debug leftovers, and speculative `try/catch` or 1:1 wrapper bloat. When `thebees` is installed, it starts from `thebees panel check --json` (`slop_signals`). Every edit must be a net reduction in lines or review burden and verify callers before cutting.
+Targets five buckets: AI-tell prose and narrated comments, low-signal or stale comments (delete "what" docstrings and unverified control-flow comments by default; keep only terse *why* invariants, non-obvious mechanics, boundary contracts, and load-bearing pragmas), review-round diary artifacts, unused code and debug leftovers, and speculative `try/catch` or 1:1 wrapper bloat. When `thebees` is installed, it starts from `thebees panel check --json` (`slop_signals`). Every edit must be a net reduction in lines or review burden and verify callers before cutting.
 
 ### `ambition`
 
@@ -81,7 +73,7 @@ Targets five buckets: AI-tell prose and narrated comments, low-signal/stale comm
 
 With no mode argument, it inspects the repo and proposes the top 2-3 bets with rough ceilings before editing.
 
-### `fanout` and `/code-cleanup`
+### `fanout`
 
 ```
 your session: recon -> map of the repo in context (cached prefix)
@@ -122,7 +114,7 @@ Package and malware matching runs offline against pinned OSV/OpenSSF/CISA KEV da
 
 ## Contributing
 
-One skill or command per PR. Include a short rationale in the PR description covering what problem it solves and what it does not try to do.
+One skill per PR. Include a short rationale in the PR description covering what problem it solves and what it does not try to do.
 
 ## License
 

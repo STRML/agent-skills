@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Review incoming GitHub PRs — takes a PR number (`#N`) or prose (e.g. "review open PRs", a topic filter, or a PR queue) and delegates according to input size. Single PRs run in an isolated worktree (with a cold `v-deslop`/`v-chaos` swarm panel when non-trivial), fix simple issues, pass the merge gate, and publish/merge; multi-PR queues delegate to a headroom-aware read-only triage swarm (`SWARM.md`) before landing selected PRs.
+description: Review incoming GitHub PRs — takes a PR number (`#N`) or prose (e.g. "review open PRs", a topic filter, or a PR queue) and delegates according to input size. Single PRs run in an isolated worktree (with a cold `v-deslop`/`v-chaos` thebees panel when non-trivial), fix simple issues, pass the merge gate, and publish/merge; multi-PR queues delegate to a headroom-aware read-only triage swarm (`SWARM.md`) before landing selected PRs.
 ---
 
 # review-pr
@@ -16,9 +16,9 @@ If given prose instead of a PR number, first resolve matching open PR(s):
 gh pr list --state open --json number,title,author,isDraft,labels | cat
 ```
 
-- **1 PR** (`#N`, URL, or prose matching one PR): follow Sections 1–4 directly in a worktree. If `swarm panel check` flags signals or the diff is non-trivial (`>= 80` lines added or `>= 3` non-test files), load your `swarm` skill and run cold `v-deslop` + `v-chaos` (+ `v-executor`/`v-pentester`) lenses before fixing or posting.
+- **1 PR** (`#N`, URL, or prose matching one PR): follow Sections 1–4 directly in a worktree. If `thebees panel check` flags signals or the diff is non-trivial (`>= 80` lines added or `>= 3` non-test files), load your `thebees` skill and run cold `v-deslop` + `v-chaos` (+ `v-executor`/`v-pentester`) lenses before fixing or posting.
 - **2 PRs** (small/independent): handle sequentially with Sections 1–4, or use [SWARM.md](SWARM.md) if large or overlapping.
-- **3+ PRs / PR queue / backlog triage / cross-PR overlap**: load **both** your `swarm` skill and [SWARM.md](SWARM.md) to run a persistent, strictly read-only triage swarm (using local capacity + `headroom`, plus `v-deslop`/`v-chaos` panels on non-trivial candidates), then return to Sections 1–4 for each PR the maintainer selects to verify, fix, or land.
+- **3+ PRs / PR queue / backlog triage / cross-PR overlap**: load **both** your `thebees` skill and [SWARM.md](SWARM.md) to run a persistent, strictly read-only triage swarm (using local capacity + `headroom`, plus `v-deslop`/`v-chaos` panels on non-trivial candidates), then return to Sections 1–4 for each PR the maintainer selects to verify, fix, or land.
 
 *(If a `SWARM.md` triage card already exists for `#N` on the same head SHA, reuse its findings and go straight to worktree verification, tests, fixes, and landing.)*
 
@@ -32,12 +32,12 @@ gh pr list --state open --json number,title,author,isDraft,labels | cat
    ```
 2. Fetch `refs/pull/<N>/head` into a local branch and open an isolated worktree (e.g. `wt pr-<N> pr-<N>` or `git worktree add <worktrees-dir>/pr-<N> pr-<N>`) so the live checkout stays untouched.
 3. Read the full diff and surrounding code. Build and run the repo's test suite.
-4. Run the zero-LLM deterministic preflight (when `swarm` is installed):
+4. Run the zero-LLM deterministic preflight (when `thebees` is installed):
    ```bash
-   swarm panel check --base <base> --workspace . --json
+   thebees panel check --base <base> --workspace . --json
    ```
    - **Clean & small** (`< 80` lines added, `<= 2` non-test files, zero `slop_signals`/`chaos_signals`/`security_grep`): proceed directly to Section 2.
-   - **Non-trivial or signals fired**: **load your `swarm` skill** and run a cold cross-vendor diff panel (`swarm panel spawn --room "$R" --workspace <wt> --base <base>`, using `--stage chaos-first` on stateful/concurrency/security/money-path PRs) so `v-deslop`, `v-chaos`, `v-executor` (and `v-pentester` on `security_grep`) audit the PR before you decide what to fix or post. Let `swarm` + `headroom` pick seats dynamically (never hardcode seats or models). Retire the room with `swarm done` once verdicts are collapsed.
+   - **Non-trivial or signals fired**: **load your `thebees` skill** and run a cold cross-vendor diff panel (`thebees panel spawn --room "$R" --workspace <wt> --base <base>`, using `--stage chaos-first` on stateful/concurrency/security/money-path PRs) so `v-deslop`, `v-chaos`, `v-executor` (and `v-pentester` on `security_grep`) audit the PR before you decide what to fix or post. Let `thebees` + `headroom` pick seats dynamically (never hardcode seats or models). Retire the room with `thebees done` once verdicts are collapsed.
 
 ## 2. Triage the verdict
 

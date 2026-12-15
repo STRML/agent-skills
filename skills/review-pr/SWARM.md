@@ -5,7 +5,7 @@ Triage and audit a multi-PR queue (3+ open PRs, or overlapping PRs) with a **per
 ## Prerequisites — load these skills first
 
 Before creating a swarm, **MUST read**:
-1. Your `thebees` skill (e.g. `~/.agents/skills/swarm/SKILL.md` or `~/.gemini/config/skills/swarm/SKILL.md`) — room lifecycle, `thebees panel check` / `thebees panel spawn`, local slot sizing, `thebees wait` presence rules, and cleanup.
+1. Your `thebees` skill (e.g. `~/.agents/skills/thebees/SKILL.md` or `~/.gemini/config/skills/thebees/SKILL.md`) — room lifecycle, `thebees panel check` / `thebees panel spawn`, local slot sizing, `thebees wait` presence rules, and cleanup.
 2. Your `headroom` skill (e.g. `~/.agents/skills/headroom/SKILL.md`) — dynamic seat/subscription selection (`usage --scores`, `headroom-inspector.sh`, reserve floors, expiring windows).
 
 ## 1. Size local capacity and cloud headroom (never hardcode seats)

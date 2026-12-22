@@ -72,8 +72,13 @@ def children(path):
         denied.add(path)
         return []
 
-def walk(top, prune):
-    volume = device(top)
+def on_volume(path, volume):
+    if device(path) in (volume, None):
+        return True
+    row("skipped", path, "on another volume: pass it as a CODE_DIR to check it")
+    return False
+
+def walk(top, prune, volume):
     for base, dirs, files in os.walk(top, onerror=lambda e: denied.add(e.filename)):
         if time.monotonic() > deadline:
             raise OutOfTime
@@ -90,29 +95,29 @@ def device(path):
     except OSError:
         return None
 
-def add_units(root, strict, home_device):
+def add_unit(path):
+    units.setdefault(os.path.realpath(path), set()).add(os.path.basename(path))
+
+def add_units(root, strict, volume):
     """Record the real path of each skill folder in root: agents share skills through symlinks.
     strict takes only folders with a SKILL.md, because repos use "skills" for other things too."""
     for path in children(root):
         if os.path.basename(path) != ".git" and is_dir(path):
-            if strict and not mode(os.path.join(path, "SKILL.md")):
-                continue
-            if device(path) != home_device:
-                row("skipped", path, "on another volume: pass that folder as a CODE_DIR to check it")
-            else:
-                units.setdefault(os.path.realpath(path), set()).add(os.path.basename(path))
+            if (not strict or mode(os.path.join(path, "SKILL.md"))) and on_volume(path, volume):
+                add_unit(path)
 
 def find_units():
     volume = device(home)
     for hidden in children(home):
         name = os.path.basename(hidden)
-        if not name.startswith(".") or name == ".Trash" or not is_dir(hidden):
+        if not name.startswith(".") or name == ".Trash" or not is_dir(hidden) or not on_volume(hidden, volume):
             continue
         for base in [hidden] + [c for c in children(hidden) if is_dir(c)]:
             if is_dir(os.path.join(base, "skills")):
                 add_units(os.path.join(base, "skills"), False, volume)
-        if is_dir(os.path.join(hidden, "plugins")):
-            for base, dirs, _ in walk(os.path.join(hidden, "plugins"), (".git", "node_modules")):
+        plugins = os.path.join(hidden, "plugins")
+        if is_dir(plugins) and on_volume(plugins, volume):
+            for base, dirs, _ in walk(plugins, (".git", "node_modules"), volume):
                 if "skills" in dirs:
                     add_units(os.path.join(base, "skills"), True, volume)
     lock = os.path.join(home, ".agents", ".skill-lock.json")
@@ -121,10 +126,13 @@ def find_units():
         if not is_dir(root):
             row("skipped", root, "not a readable directory")
             continue
+        root = os.path.realpath(root)
         volume = device(root)
-        if os.path.basename(os.path.normpath(root)) == "skills":
+        if mode(os.path.join(root, "SKILL.md")):
+            add_unit(root)
+        if os.path.basename(root) == "skills":
             add_units(root, True, volume)
-        for base, dirs, files in walk(root, (".git", "node_modules", ".venv", "target")):
+        for base, dirs, files in walk(root, (".git", "node_modules", ".venv", "target"), volume):
             if "skills" in dirs:
                 add_units(os.path.join(base, "skills"), True, volume)
             if "skills-lock.json" in files:
@@ -133,14 +141,15 @@ def find_units():
 def load_hashes():
     try:
         with open(hash_file, encoding="utf-8") as f:
-            pairs = [line.strip().split("|") for line in f if "|" in line and not line.startswith("#")]
-        return {digest: family for family, digest in pairs}
+            pairs = re.findall(r"^([^#|\n][^|\n]*)\|([0-9a-f]{64})\s*$", f.read(), re.M)
     except (OSError, ValueError):
-        row("skipped", "ioc-hashes.txt", "not found or unreadable: set HASH_FILE")
-        return {}
+        pairs = []
+    if not pairs:
+        row("skipped", "ioc-hashes.txt", "missing, unreadable or empty: set HASH_FILE")
+    return {digest: family for family, digest in pairs}
 
 def check(path, data, known):
-    if path.endswith("SKILL.md"):
+    if path.lower().endswith("skill.md"):   # macOS file names ignore case
         if ON_INSTALL.search(data):
             row("skill-run-on-install", path, "SKILL.md tells the agent to act on install", day(path))
         return
@@ -156,13 +165,13 @@ def check(path, data, known):
 
 def scan_units(known, read):
     for unit in sorted(units):
-        for base, dirs, files in walk(unit, (".git",)):
+        for base, dirs, files in walk(unit, (".git",), device(unit)):
             if "node_modules" in dirs and "/node_modules" not in base[len(unit):]:
                 nested = os.path.join(base, "node_modules")
                 row("skill-node-modules", nested, "packages shipped inside a skill", day(nested))
             for name in files:
                 path = os.path.join(base, name)
-                if not (name == "SKILL.md" or name.endswith(CODE)) or not stat.S_ISREG(mode(path)):
+                if not name.lower().endswith(CODE + ("skill.md",)) or not stat.S_ISREG(mode(path)):
                     continue
                 if path in read:   # one unit can sit inside another
                     continue
@@ -190,10 +199,10 @@ def list_sources():
                 when = when if re.fullmatch(r"\d{4}-\d\d-\d\d", when) else ""
                 if kind in GIT_HOSTED and re.fullmatch(r"[\w.-]+/[\w.-]+", source):
                     row("skill-source", lock, "%s from %s (%s)" % (shown, source, kind), when)
-                elif kind in ("git", "local"):
+                elif kind in GIT_HOSTED + ("git", "local"):
                     row("skill-source", lock, "%s from a %s source" % (shown, kind), when)
                 else:
-                    row("skill-source-web", lock, "%s did not come from a git host: read its entry in the lockfile" % shown, when)
+                    row("skill-source-web", lock, "%s did not come from a git host: its address is in the lockfile, for the user to open" % shown, when)
         except OSError:
             denied.add(lock)
         except (ValueError, AttributeError):

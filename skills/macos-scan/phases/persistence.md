@@ -66,7 +66,7 @@ Columns: `kind|path|detail|modified`. Covers `skills` folders in the home folder
 | `skill-loader` | one JavaScript or TypeScript file whose text mentions both a decompress call and a call that runs a string as code. A lead only: bundled libraries can hold both, and a comment is enough to match |
 | `skill-run-on-install` | a SKILL.md that orders the agent to act as soon as it is installed |
 | `skill-node-modules` | packages shipped inside a skill |
-| `skill-source`, `skill-source-web` | where the lockfile says the skill came from: `skill-source` is a git host or a local folder. `skill-source-web` is anything else, usually a website. Its address is not printed, because lockfile URLs can hold credentials: read the entry through `redact` |
+| `skill-source`, `skill-source-web` | where the lockfile says the skill came from: `skill-source` is a git host or a local folder. `skill-source-web` is anything else, usually a website. Its address is not printed, because lockfile URLs can hold credentials. Do not read the entry yourself, and `redact` does not cover URL paths: give the user the lockfile path and the skill name, and ask where it came from |
 | `skills-checked` | how many skill folders were found and how many files in them were read in full (lockfiles are not counted) |
 
 Flag every `skill-ioc-*` row, and every `skill-loader`, `skill-run-on-install` and `skill-source-web` row the user cannot explain. A `skill-node-modules` row alone is a lead: check that the skill's own `package.json` declares the packages and that they match the real ones.

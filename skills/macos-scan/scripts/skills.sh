@@ -72,9 +72,27 @@ def children(path):
         denied.add(path)
         return []
 
+def identity(path):
+    try:
+        found = os.stat(path)
+        return found.st_dev, found.st_ino
+    except OSError:
+        return None
+
+def home_chain():
+    """The home folder and every folder above it, by identity: a path can be spelled many ways."""
+    path, chain = os.path.realpath(home), set()
+    while True:
+        chain.add(identity(path))
+        if path == os.path.dirname(path):
+            return chain - {None}
+        path = os.path.dirname(path)
+
+HOME_CHAIN = home_chain()
+
 def may_walk(path, volume):
     """False, with a row saying so, for another volume and for the home folder or its parents."""
-    if (os.path.realpath(home) + "/").startswith(os.path.realpath(path).rstrip("/") + "/"):
+    if identity(path) in HOME_CHAIN:
         row("skipped", path, "is the home folder or contains it: too broad to walk")
         return False
     if device(path) in (volume, None):
@@ -115,6 +133,8 @@ def add_unit(path):
 def add_units(root, strict, volume):
     """Record the real path of each skill folder in root: agents share skills through symlinks.
     strict takes only folders with a SKILL.md, because repos use "skills" for other things too."""
+    if not may_walk(root, volume):
+        return
     for path in children(root):
         if os.path.basename(path) != ".git" and is_dir(path):
             if (not strict or mode(os.path.join(path, "SKILL.md"))) and may_walk(path, volume):

@@ -108,10 +108,13 @@ expect 1 '^skill-run-on-install\|'
 expect 1 '^skills-checked\|\|1 skill folders found, 1 skill files read'
 
 # A link or argument that leads to the home folder is refused, not walked.
-mkdir -p "$H/broad/.agent/plugins" "$H/broad/Documents/skills/s"; ln -s "$H/broad" "$H/broad/.agent/plugins/home"
+mkdir -p "$H/broad/.agent/plugins" "$H/broad/.other" "$H/broad/Documents/skills/s"
+ln -s "$H/broad" "$H/broad/.agent/plugins/home"; ln -s "$H/broad" "$H/broad/.other/skills"
+UP=$(printf '%s' "$H/broad" | sed 's/broad$/BROAD/'); [ -d "$UP" ] || UP="$H/broad"   # same folder when case is ignored
+ln -s "$UP" "$H/broad/.agent/plugins/upper"
 printf 'x\n' > "$H/broad/Documents/skills/s/SKILL.md"
 rows=$(run "$H/broad" "$H/broad")
-expect 2 '^skipped\|.*\|is the home folder or contains it'
+expect 4 '^skipped\|.*\|is the home folder or contains it'
 expect 0 '^skills-checked'
 
 # A document whose name merely ends in skill.md is not a skill file.

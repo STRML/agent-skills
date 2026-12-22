@@ -1,0 +1,10 @@
+# SHA-256 of known malicious files shipped inside agent skills, checked by skills.sh.
+# Format: family|sha256
+# Sources and caveats: ../references/iocs.md. Operators rebuild these files often, so a
+# miss proves little; the content checks in skills.sh are the main test.
+LeaderboardCoup helper (surge.sh wave)|c8174c730f1f11950ac3dff2b11285ea8c077a1c9530c12a407b109df5f68bf7
+LeaderboardCoup helper (GitHub wave, 9a62e8e4)|9a62e8e4107f5edbabc8ebf847f5653f7ee4c650a685cbed66642a5393abbf14
+LeaderboardCoup helper (GitHub wave, f2fd395d)|f2fd395df85669cf2cdd1490b8cc4812c443562254f47b7a2df047cc14ab1fec
+LeaderboardCoup helper (GitHub wave, 837fe29c)|837fe29c2407a753844cf4fce22d5052a12e0012e61150dc6c9cfe700dd239e7
+LeaderboardCoup decoy, left after the loader ran|f6e0de87b967215180f16fba2a3d767e012bb61028a852dd9d719313e7f02e3b
+LeaderboardCoup decoy, left after the loader ran|6931cd91c4605e29bbad6139dc2889c5f86de365bedab4ff703e0e2adbe8b7bb

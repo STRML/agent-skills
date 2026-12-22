@@ -31,7 +31,7 @@ argument ─▶ phase files ─▶ scripts/*.sh (read-only) ─▶ $SCAN_DIR/*.t
 | `unused` | apps, then [phases/unused.md](phases/unused.md) |
 | `disk` | [phases/disk.md](phases/disk.md) |
 
-The phases are independent. With several of them, fan them out to subagents, one phase each. Give each subagent its phase file, the ground rules below, and `$SCAN_DIR`, and ask for findings rather than raw rows. `unused` reads the apps phase output, so run apps first. Measured on a busy developer Mac: posture, network, browsers, devchain, packages inventory and repos under a minute each; persistence about 1 minute; procs and history with `--logs` about 1.5; apps about 3; artifacts about 6; disk `known` 1.5, `files` 4, `top` over 5. The OSV scan adds minutes for database downloads on a first run.
+The phases are independent. With several of them, fan them out to subagents, one phase each. Give each subagent its phase file, the ground rules below, and `$SCAN_DIR`, and ask for findings rather than raw rows. `unused` reads the apps phase output, so run apps first. Measured on a busy developer Mac: posture, network, browsers, devchain, skills, packages inventory and repos under a minute each; persistence about 1 minute; procs and history with `--logs` about 1.5; apps about 3; artifacts about 6; disk `known` 1.5, `files` 4, `top` over 5. The OSV scan adds minutes for database downloads on a first run.
 
 ## Ground rules
 
@@ -66,7 +66,7 @@ cat "$S/lib.sh" "$S/posture.sh" | ssh <host> 'bash -s' > "$SCAN_DIR/<host>-postu
 cat "$S/lib.sh" "$S/repos.sh"   | ssh <host> 'bash -s -- ~/code' > "$SCAN_DIR/<host>-repos.tsv"
 ```
 
-`artifacts.sh` also needs `ioc-paths.txt`; over a pipe it prints a `skipped` row for the IOC check unless the scripts folder exists on the remote and `IOC_FILE` points at it. The slow phases (disk, the OSV scan) are better run as a batch on the remote. Keep every file in one dated scratch folder there and remove it when done:
+`artifacts.sh` also needs `ioc-paths.txt` and `skills.sh` needs `ioc-hashes.txt`; over a pipe each prints a `skipped` row for that check unless the scripts folder exists on the remote and `IOC_FILE` or `HASH_FILE` points at the file. The slow phases (disk, the OSV scan) are better run as a batch on the remote. Keep every file in one dated scratch folder there and remove it when done:
 
 1. `ssh <host> 'mkdir -p "$TMPDIR/macos-scan-<date>"'` and note the path it resolves to.
 2. Copy the scripts through ssh stdin: `tar -C "$S" -cf - . | ssh <host> 'tar -C "<remote dir>" -xf -'`.
@@ -107,6 +107,7 @@ Each phase file lists what to flag and the known false alarms for its area. Acro
 - a known malware path from [references/iocs.md](references/iocs.md), or a package on the OpenSSF malicious-packages list
 - apps with Accessibility, Screen Recording, Input Monitoring, Full Disk Access or Automation and no clear reason to have it
 - listeners on all interfaces that the user cannot name, a proxy or DNS server they did not set, a trusted root certificate or configuration profile they did not install
+- an agent skill that hides a loader, orders the agent to run something on install, or came from a website instead of a git host
 - browser extensions installed by policy or sideloaded, native messaging hosts pointing at unsigned binaries
 - shell history showing a pasted `curl | sh`, a quarantine strip or an `osascript` password prompt, or a history file that was wiped
 - unknown local or admin accounts, Remote Login with full disk access for remote users

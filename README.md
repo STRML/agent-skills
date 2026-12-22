@@ -52,7 +52,7 @@ Most harnesses pick up newly symlinked skills after a session restart.
 
 | Skill | What it does | Needs |
 |---|---|---|
-| [`macos-scan`](skills/macos-scan/SKILL.md) | Read-only Mac audit: autostart persistence, TCC permissions, browser extensions, network listeners, 55 malware paths, offline OSV/KEV package checks, unused apps, allocated disk space | macOS, `bash`, `python3` |
+| [`macos-scan`](skills/macos-scan/SKILL.md) | Read-only Mac audit: autostart persistence, TCC permissions, browser extensions, network listeners, malicious agent skills, 55 malware paths, offline OSV/KEV package checks, unused apps, allocated disk space | macOS, `bash`, `python3` |
 
 ## Under the hood
 

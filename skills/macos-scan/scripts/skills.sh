@@ -21,7 +21,6 @@ echo "kind|path|detail|modified"
 # and tested, and no path ever passes through a line-based pipe.
 timeout $((T + 60)) "$PY" -I - "$HOME" "$T" "$HASH_FILE" "$@" <<'PYEOF'
 import hashlib, json, os, re, stat, sys, time
-from urllib.parse import urlsplit
 
 home, limit, hash_file, code_dirs = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4:]
 sys.stdout.reconfigure(encoding="utf-8", errors="surrogateescape")
@@ -74,44 +73,62 @@ def children(path):
         return []
 
 def walk(top, prune):
+    volume = device(top)
     for base, dirs, files in os.walk(top, onerror=lambda e: denied.add(e.filename)):
         if time.monotonic() > deadline:
             raise OutOfTime
         yield base, dirs, files
-        dirs[:] = [d for d in dirs if d not in prune]
+        dirs[:] = [d for d in dirs if d not in prune and device(os.path.join(base, d)) in (volume, None)]
 
-def add_units(root, strict):
+def add_lock(path):
+    if stat.S_ISREG(mode(path)):
+        locks.add(path)
+
+def device(path):
+    try:
+        return os.stat(path).st_dev
+    except OSError:
+        return None
+
+def add_units(root, strict, home_device):
     """Record the real path of each skill folder in root: agents share skills through symlinks.
     strict takes only folders with a SKILL.md, because repos use "skills" for other things too."""
     for path in children(root):
         if os.path.basename(path) != ".git" and is_dir(path):
-            if not strict or mode(os.path.join(path, "SKILL.md")):
+            if strict and not mode(os.path.join(path, "SKILL.md")):
+                continue
+            if device(path) != home_device:
+                row("skipped", path, "on another volume: pass that folder as a CODE_DIR to check it")
+            else:
                 units.setdefault(os.path.realpath(path), set()).add(os.path.basename(path))
 
 def find_units():
+    volume = device(home)
     for hidden in children(home):
         name = os.path.basename(hidden)
         if not name.startswith(".") or name == ".Trash" or not is_dir(hidden):
             continue
         for base in [hidden] + [c for c in children(hidden) if is_dir(c)]:
             if is_dir(os.path.join(base, "skills")):
-                add_units(os.path.join(base, "skills"), strict=False)
+                add_units(os.path.join(base, "skills"), False, volume)
         if is_dir(os.path.join(hidden, "plugins")):
             for base, dirs, _ in walk(os.path.join(hidden, "plugins"), (".git", "node_modules")):
                 if "skills" in dirs:
-                    add_units(os.path.join(base, "skills"), strict=True)
+                    add_units(os.path.join(base, "skills"), True, volume)
     lock = os.path.join(home, ".agents", ".skill-lock.json")
-    if mode(lock):
-        locks.add(lock)
+    add_lock(lock)
     for root in code_dirs:
         if not is_dir(root):
             row("skipped", root, "not a readable directory")
             continue
+        volume = device(root)
+        if os.path.basename(os.path.normpath(root)) == "skills":
+            add_units(root, True, volume)
         for base, dirs, files in walk(root, (".git", "node_modules", ".venv", "target")):
             if "skills" in dirs:
-                add_units(os.path.join(base, "skills"), strict=True)
+                add_units(os.path.join(base, "skills"), True, volume)
             if "skills-lock.json" in files:
-                locks.add(os.path.join(base, "skills-lock.json"))
+                add_lock(os.path.join(base, "skills-lock.json"))
 
 def load_hashes():
     try:
@@ -147,8 +164,7 @@ def scan_units(known, read):
                 path = os.path.join(base, name)
                 if not (name == "SKILL.md" or name.endswith(CODE)) or not stat.S_ISREG(mode(path)):
                     continue
-                real = os.path.realpath(path)
-                if real in read:
+                if path in read:   # one unit can sit inside another
                     continue
                 try:
                     with open(path, "rb") as f:
@@ -157,34 +173,27 @@ def scan_units(known, read):
                     denied.add(path)
                     continue
                 check(path, data, known)
-                read.add(real)
-
-def origin(kind, source):
-    """owner/repo for a git host, otherwise the hostname alone. Lockfile text can hold credentials."""
-    if kind in GIT_HOSTED and re.fullmatch(r"[\w.-]+/[\w.-]+", source):
-        return source
-    if kind == "local":
-        return "a local folder"
-    try:
-        host = urlsplit(source if "//" in source else "//" + source).hostname or ""
-    except ValueError:
-        host = ""
-    return host if re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", host) else "(source not shown)"
+                read.add(path)
 
 def list_sources():
+    """Where skills came from. Lockfile text can hold credentials, so none of it is printed except
+    owner/repo for a git host, and a skill name when a folder of that name is installed."""
     installed = set().union(*units.values()) if units else set()
     for lock in sorted(locks):
         try:
             with open(lock, encoding="utf-8") as f:
                 skills = json.load(f).get("skills") or {}
             for name, s in sorted(skills.items()):
-                kind = s.get("sourceType")
-                kind = kind if kind in GIT_HOSTED + ("git", "local", "well-known") else "other"
+                kind, source = s.get("sourceType"), str(s.get("source", ""))
+                shown = name if name in installed else "(a skill not found on disk)"
                 when = str(s.get("installedAt", ""))[:10]
-                row("skill-source-web" if kind in ("well-known", "other") else "skill-source", lock,
-                    "%s from %s (%s)" % (name if name in installed else "(a skill not found on disk)",
-                                         origin(kind, str(s.get("source", ""))), kind),
-                    when if re.fullmatch(r"\d{4}-\d\d-\d\d", when) else "")
+                when = when if re.fullmatch(r"\d{4}-\d\d-\d\d", when) else ""
+                if kind in GIT_HOSTED and re.fullmatch(r"[\w.-]+/[\w.-]+", source):
+                    row("skill-source", lock, "%s from %s (%s)" % (shown, source, kind), when)
+                elif kind in ("git", "local"):
+                    row("skill-source", lock, "%s from a %s source" % (shown, kind), when)
+                else:
+                    row("skill-source-web", lock, "%s did not come from a git host: read its entry in the lockfile" % shown, when)
         except OSError:
             denied.add(lock)
         except (ValueError, AttributeError):
@@ -202,7 +211,7 @@ if denied:
     for path in sorted(denied)[:20]:
         row("DENIED", path, "not checked")
 if read:
-    row("skills-checked", "", "%d skill folders found, %d files read" % (len(units), len(read)))
+    row("skills-checked", "", "%d skill folders found, %d skill files read" % (len(units), len(read)))
 else:
     row("skipped", "skills", "no skill file was read, so nothing was checked")
 PYEOF

@@ -66,12 +66,12 @@ Columns: `kind|path|detail|modified`. Covers `skills` folders in the home folder
 | `skill-loader` | one JavaScript or TypeScript file whose text mentions both a decompress call and a call that runs a string as code. A lead only: bundled libraries can hold both, and a comment is enough to match |
 | `skill-run-on-install` | a SKILL.md that orders the agent to act as soon as it is installed |
 | `skill-node-modules` | packages shipped inside a skill |
-| `skill-source`, `skill-source-web` | where the lockfile says the skill came from: `skill-source` is a git host or a local folder. `skill-source-web` is a website or a type the script does not know. Only `owner/repo` or the hostname is printed |
-| `skills-checked` | how many skill folders were found and how many files were read in full |
+| `skill-source`, `skill-source-web` | where the lockfile says the skill came from: `skill-source` is a git host or a local folder. `skill-source-web` is anything else, usually a website. Its address is not printed, because lockfile URLs can hold credentials: read the entry through `redact` |
+| `skills-checked` | how many skill folders were found and how many files in them were read in full (lockfiles are not counted) |
 
 Flag every `skill-ioc-*` row, and every `skill-loader`, `skill-run-on-install` and `skill-source-web` row the user cannot explain. A `skill-node-modules` row alone is a lead: check that the skill's own `package.json` declares the packages and that they match the real ones.
 
-- Only JavaScript, TypeScript, SKILL.md and the skill lockfiles are read. A loader in Python or shell is not detected.
+- Only `.js`, `.mjs`, `.cjs`, `.ts`, SKILL.md and the skill lockfiles are read. A loader in Python or shell is not detected.
 - No findings means something only next to a `skills-checked` row with a believable count. A `skipped` or `DENIED` row means part of the check did not run.
 - The known campaign's payload runs on Windows, or on Linux with a Windows drive mounted, and exits on macOS. If a skill hits here, check the user's Windows machines and VMs too: the same skills are often synced to them.
 - An install count or a "Safe" badge on a skill directory is not evidence. The campaign faked the first and passed the second.

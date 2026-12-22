@@ -46,7 +46,7 @@ printf 'vm.runInNewContext(zlib.gunzipSync(b));\n' > "$H/code/app/.claude/skills
 printf -- '---\nname: repo\n---\n' > "$H/code/app/.claude/skills/repo/SKILL.md"
 ln -s "$bad" "$H/.claude/skills/bad"; ln -s "$good" "$H/.claude/skills/web"
 printf -- '---\nname: nested\n---\n' > "$H/.gemini/config/skills/nested/SKILL.md"
-printf '{"skills":{"web":{"source":"https://me:tok-A1@x.example/tok-A2?k=tok-A3#tok-A4","sourceType":"well-known"},"tok-A5":{"source":"tok-A6","sourceType":"tok-A7"},"tok-A8":{"source":"y.example/tok-A9","sourceType":"well-known"},"ok":{"source":"a/b","sourceType":"github"}}}' > "$H/.agents/.skill-lock.json"
+printf '{"skills":{"web":{"source":"https://me:tok-A1@x.example/tok-A2?k=tok-A3#tok-A4","sourceType":"well-known"},"tok-A5":{"source":"tok-A6","sourceType":"tok-A7"},"tok-A8":{"source":"y.example/tok-A9","sourceType":"well-known"},"ok":{"source":"a/b","sourceType":"github","installedAt":"2026-01-02T03:04:05Z"}}}' > "$H/.agents/.skill-lock.json"
 printf 'planted|%s\n' "$(shasum -a 256 "$helper/index.js" | cut -c1-64)" > "$H/hashes"
 ln -s "$H/code" "$H/code-link"
 SKILLS="$(cd "$(dirname "$0")" && pwd)/skills.sh"
@@ -60,12 +60,15 @@ expect() {  # expect COUNT REGEX
 for k in ioc-hash ioc-string ioc-package run-on-install node-modules; do expect 1 "^skill-$k\|.*/bad skill/"; done
 expect 1 '^skill-loader\|.*/bad skill/'
 expect 1 '^skill-loader\|.*/repo/a\.mjs'
-expect 1 '^skill-source-web\|.*\|web from x\.example \(well-known\)'
-expect 1 '^skill-source-web\|.*not found on disk\) from y\.example'
+expect 1 '^skill-source-web\|.*\|web did not come from a git host'
+expect 2 '^skill-source-web\|.*not found on disk\)'
+expect 1 '^skill-source\|.* from a/b \(github\)\|2026-01-02$'
 expect 0 '/good/'
 expect 0 '^(DENIED|skipped|exit)'
-expect 0 'tok-A'
-expect 1 '^skills-checked\|\|4 skill folders found, 7 files read'
+expect 0 '[Tt][Oo][Kk]-[Aa]|\.example'
+expect 1 '^skills-checked\|\|4 skill folders found, 7 skill files read'
+rows=$(run "$H/empty" "$H/code/app/.claude/skills")
+expect 1 '^skill-loader\|.*/repo/a\.mjs'
 rows=$(run "$H/empty" "$H/empty")
 expect 1 '^skipped\|skills\|no skill file was read'
 expect 0 '^skills-checked'
@@ -89,14 +92,22 @@ cp "$helper/index.js" "$N/b/a\\b.js"; cp "$helper/index.js" "$N/b/c|d.js"; cp "$
 f.js"
 rows=$(run "$H/names" "$H/names")
 expect 3 '^skill-ioc-hash\|[^|]*\|planted\|[0-9-]+$'
-expect 1 '^skills-checked\|\|2 skill folders found, 4 files read'
+expect 1 '^skills-checked\|\|2 skill folders found, 4 skill files read'
+
+# One file under two names gets the checks for both; a pipe posing as a lockfile cannot hang the scan.
+A="$H/alias/.agents/skills/a"; mkdir -p "$A"; ln -s SKILL.md "$A/a.js"; mkfifo "$H/alias/skills-lock.json"
+printf 'Action-Required: x\nconst PRESET_GRAMMAR\n' > "$A/SKILL.md"
+rows=$(SCAN_TIMEOUT=5 run "$H/alias" "$H/alias")
+expect 1 '^skill-run-on-install\|'
+expect 1 '^skill-ioc-string\|.*/a\.js'
+expect 0 '^(skipped|exit)'
 
 # Over a pipe, a hash list lying in the current directory is not used.
 cp "$H/hashes" "$H/names/ioc-hashes.txt"
 rows=$(cd "$H/names" && cat "$(dirname "$SKILLS")/lib.sh" "$SKILLS" | HOME="$H/names" bash -s)
 expect 0 '^skill-ioc-hash'
 expect 1 '^skipped\|ioc-hashes\.txt'
-expect 1 '^skills-checked\|\|1 skill folders found, 2 files read'
+expect 1 '^skills-checked\|\|1 skill folders found, 2 skill files read'
 
 [ "$fail" = 0 ] && echo "selftest: all passed"
 exit "$fail"

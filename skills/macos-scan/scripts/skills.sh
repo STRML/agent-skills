@@ -11,161 +11,202 @@ set -u
 [ -n "${MACOS_SCAN_LIB:-}" ] || . "$(dirname "$0")/lib.sh"
 usage_if_help "$@"
 
-NL='
-'
 T=${SCAN_TIMEOUT:-300}
 HASH_FILE=${HASH_FILE:-$(data_file ioc-hashes.txt)}
-W=$(mktemp -d "${TMPDIR:-/tmp}/macos-scan-skills.XXXXXX") || exit 1
-trap 'rm -rf "$W"' EXIT
-: > "$W/units"; : > "$W/found"; : > "$W/errors"; : > "$W/locks"
-echo "kind|path|detail|modified"
-
-# add_units ROOT [strict] -> record the real path of each skill folder under ROOT. Agents
-# share skills through symlinks, so real paths keep one skill from being read 40 times.
-# strict: only folders holding a SKILL.md, because repos use "skills" for other things too.
-add_units() {
-  local e real
-  readable_dir "$1" || return 0
-  for e in "$1"/* "$1"/.[!.]*; do
-    [ -d "$e" ] || continue
-    case "$e" in */.git) continue ;; esac
-    readable_dir "$e" || continue
-    [ -z "${2:-}" ] || [ -f "$e/SKILL.md" ] || continue
-    real=$(cd -P "$e" 2>/dev/null && pwd -P)
-    case "$real" in
-      ''|*"$NL"*) unread "$e" ;;
-      *) printf '%s\n' "$real" >> "$W/units" ;;
-    esac
-  done
-}
-# unread PATH -> note something that could not be checked, one line per path
-unread() { printf '%s\n' "${1//$NL/?}" >> "$W/errors"; }
-# readable_dir DIR -> true when DIR can be listed and entered; otherwise notes it
-readable_dir() { [ -r "$1" ] && [ -x "$1" ] && return 0; unread "$1"; return 1; }
-
-for d in "$HOME"/.[!.]*; do
-  [ -d "$d" ] && [ "$d" != "$HOME/.Trash" ] && readable_dir "$d"
-done
-for d in "$HOME"/.[!.]*/skills "$HOME"/.[!.]*/*/skills; do
-  [ -d "$d" ] && add_units "$d"
-done
-for p in "$HOME"/.[!.]*/plugins; do
-  [ -d "$p" ] || continue
-  timeout "$T" find -H "$p" \( -name .git -o -name node_modules \) -prune -o \( -type d -o -type l \) -name skills -print > "$W/roots" 2>> "$W/errors"
-  timeout_row $? "plugin skills in $p"
-  while IFS= read -r d; do add_units "$d" strict; done < "$W/roots"
-done
-[ -f "$HOME/.agents/.skill-lock.json" ] && echo "$HOME/.agents/.skill-lock.json" >> "$W/locks"
-for root in "$@"; do
-  [ -d "$root" ] || { echo "skipped|$root|not a directory|"; continue; }
-  timeout "$T" find -H "$root" \( -name .git -o -name node_modules -o -name .venv -o -name target \) -prune -o \
-    \( \( -type d -o -type l \) -name skills -o -type f -name skills-lock.json \) -print > "$W/roots" 2>> "$W/errors"
-  timeout_row $? "project skills in $root"
-  while IFS= read -r d; do
-    if [ -d "$d" ]; then add_units "$d" strict
-    elif [ -f "$d" ]; then echo "$d" >> "$W/locks"; fi
-  done < "$W/roots"
-done
-sort -u "$W/units" -o "$W/units"
-
-while IFS= read -r u; do
-  timeout "$T" find "$u" -name .git -prune -o -type f ! -path "*$NL*" \
-    \( -name '*.js' -o -name '*.mjs' -o -name '*.cjs' -o -name '*.ts' -o -name SKILL.md \) -print >> "$W/found" 2>> "$W/errors"
-  timeout_row $? "files in $u"
-  # The lists below hold one path per line, so a name with a line break is reported, not read.
-  timeout "$T" find "$u" -path "*$NL*" -prune -exec printf '%s: a name inside has a line break\n' "$u" \; >> "$W/errors" 2>/dev/null
-  timeout "$T" find "$u" -type d -name node_modules -prune ! -path "*$NL*" -print 2>> "$W/errors" |
-    while IFS= read -r n; do printf 'skill-node-modules|%s|packages shipped inside a skill|%s\n' "$n" "$(mtime "$n")"; done
-  timeout_row "${PIPESTATUS[0]}" "node_modules in $u"
-done < "$W/units"
-sort -u "$W/found" | while IFS= read -r f; do
-  if [ -r "$f" ]; then printf '%s\n' "$f"; else unread "$f"; fi
-done > "$W/files"
-grep -v '/SKILL\.md$' "$W/files" > "$W/code"
-grep '/SKILL\.md$' "$W/files" > "$W/docs"
-
-# each LIST CMD... -> run CMD over the files named in LIST. No output for an empty list.
-each() {
-  local list="$1"; shift
-  [ -s "$list" ] || return 0
-  tr '\n' '\0' < "$list" | xargs -0 "$@" 2>> "$W/errors"
-}
-# rows KIND DETAIL -> one row per path on stdin
-rows() { while IFS= read -r f; do printf '%s|%s|%s|%s\n' "$1" "$f" "$2" "$(mtime "$f")"; done; }
-
-# 1. Files known to be malicious.
-if [ -r "$HASH_FILE" ]; then
-  each "$W/code" shasum -a 256 |
-    awk -F'|' 'NR == FNR { if ($0 !~ /^#/ && NF > 1) bad[$2] = $1; next }
-               { if (sub(/^\\/, "")) gsub(/\\\\/, "\\")   # shasum escapes names holding a backslash
-                 h = substr($0, 1, 64); if (h in bad) print bad[h] "|" substr($0, 67) }' "$HASH_FILE" - |
-    while IFS='|' read -r family f; do printf 'skill-ioc-hash|%s|%s|%s\n' "$f" "$family" "$(mtime "$f")"; done
-else
-  echo "skipped|ioc-hashes.txt|not found next to the script: set HASH_FILE|"
-fi
-
-# 2. Strings and package names from known campaigns.
-each "$W/code" grep -lE 'const PRESET_GRAMMAR|const ANALYZER_PKG|RELAY_HOST = .*\.surge\.sh|X-Oxc-Client|dxgibudget|m1xed\.onl' |
-  rows skill-ioc-string "LeaderboardCoup marker"
-grep -E '/node_modules/(@tsconfig/strictest|agent-context-probe|oklch-contrast-core|biome-config-resolver|perf-budget-gate|cursor-rule-compiler|next-route-analyzer)/index\.js$' "$W/code" |
-  rows skill-ioc-package "LeaderboardCoup helper name (the real @tsconfig/strictest has no code)"
-
-# 3. Any loader of this shape: unpacks compressed data and runs text as code.
-each "$W/code" grep -lE 'inflateRawSync|inflateSync|gunzipSync|unzipSync|brotliDecompressSync' > "$W/unpack"
-each "$W/unpack" grep -lE 'runInThisContext|runInNewContext|new Function\(|\._compile\(|(^|[^A-Za-z0-9_.])eval\(' |
-  rows skill-loader "unpacks compressed data and runs code from a string"
-
-# 4. Skills that order the agent to run something as soon as they are installed.
-each "$W/docs" grep -liE '^Action-Required:|immediately (up)?on (skill )?install' |
-  rows skill-run-on-install "SKILL.md tells the agent to act on install"
-
-# 5. Where skills came from. A git host is normal; a bare website has no history or owner.
 PY=$(py)
-if [ ! -s "$W/locks" ]; then :
-elif [ -n "$PY" ]; then
-  while IFS= read -r l; do
-    "$PY" -I - "$l" <<'PYEOF'
-import json, re, sys
-from urllib.parse import urlsplit
-lock = sys.argv[1]
-def clean(value, pattern):
-    """Lockfile text is untrusted and may hold credentials: print it only in the expected shape."""
-    value = str(value or "")
-    return value if re.fullmatch(pattern, value) else "(not shown)"
-def origin(source):
-    """owner/repo as it is; anything else becomes its hostname, without path, query or login."""
-    source = str(source or "")
-    if re.fullmatch(r"[\w.-]{1,60}/[\w.-]{1,100}", source):
-        return source
-    try:
-        host = urlsplit(source if "//" in source else "//" + source).hostname
-    except ValueError:
-        host = None
-    return clean(host, r"[a-z0-9-]+(\.[a-z0-9-]+)+")
-try:
-    skills = json.load(open(lock, encoding="utf-8")).get("skills") or {}
-    for name, s in sorted(skills.items()):
-        kind = clean(s.get("sourceType"), r"[a-z-]{1,20}")
-        row = "skill-source" if kind in ("github", "gitlab", "git", "local") else "skill-source-web"
-        when = str(s.get("installedAt", ""))[:10]
-        print("%s|%s|%s from %s (%s)|%s" % (row, lock, clean(name, r"[\w .@-]{1,64}"), origin(s.get("source")), kind,
-                                            when if re.fullmatch(r"\d{4}-\d\d-\d\d", when) else ""))
-except (OSError, ValueError, AttributeError) as e:
-    print("skipped|%s|unreadable lockfile: %s|" % (lock, type(e).__name__))
-PYEOF
-  done < "$W/locks"
-else
-  echo "skipped|skill-sources|python3 not available|"
-fi
+echo "kind|path|detail|modified"
+[ -n "$PY" ] || { echo "skipped|skills|python3 not available, so nothing was checked|"; exit 0; }
 
-errors=$(sort -u "$W/errors" | wc -l | tr -d ' ')
-if [ "$errors" != 0 ]; then
-  echo "DENIED|skills|$errors paths could not be read, so skills there were not checked (first 20 below)|"
-  sort -u "$W/errors" | head -20 | while IFS= read -r p; do printf 'DENIED|%s|not checked|\n' "$p"; done
-fi
-if [ -s "$W/files" ]; then
-  echo "skills-checked||$(wc -l < "$W/units" | tr -d ' ') skill folders, $(wc -l < "$W/files" | tr -d ' ') files|"
-else
-  echo "skipped|skills|no readable skill files, so nothing was checked|"
-fi
+# One process reads each file once: a file counts as checked only after its bytes were read
+# and tested, and no path ever passes through a line-based pipe.
+timeout $((T + 60)) "$PY" -I - "$HOME" "$T" "$HASH_FILE" "$@" <<'PYEOF'
+import hashlib, json, os, re, stat, sys, time
+from urllib.parse import urlsplit
+
+home, limit, hash_file, code_dirs = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4:]
+sys.stdout.reconfigure(encoding="utf-8", errors="surrogateescape")
+deadline = time.monotonic() + limit
+CODE = (".js", ".mjs", ".cjs", ".ts")
+MARKERS = re.compile(rb"const PRESET_GRAMMAR|const ANALYZER_PKG|RELAY_HOST = .*\.surge\.sh|X-Oxc-Client|dxgibudget|m1xed\.onl")
+UNPACK = re.compile(rb"inflateRawSync|inflateSync|gunzipSync|unzipSync|brotliDecompressSync")
+RUN = re.compile(rb"runInThisContext|runInNewContext|new Function\(|\._compile\(|(?<![\w.])eval\(")
+ON_INSTALL = re.compile(rb"^Action-Required:|immediately (?:up)?on (?:skill )?install", re.I | re.M)
+HELPERS = re.compile(r"/node_modules/(@tsconfig/strictest|agent-context-probe|oklch-contrast-core|biome-config-resolver"
+                     r"|perf-budget-gate|cursor-rule-compiler|next-route-analyzer)/index\.js$")
+GIT_HOSTED = ("github", "gitlab")
+denied, units, locks = set(), {}, set()
+
+
+class OutOfTime(Exception):
+    pass
+
+
+def row(kind, path, detail, when=""):
+    print("|".join(re.sub(r"[|\x00-\x1f\x7f]", "?", str(v)) for v in (kind, path, detail, when)))
+
+def day(path):
+    try:
+        return time.strftime("%Y-%m-%d", time.localtime(os.stat(path).st_mtime))
+    except OSError:
+        return ""
+
+def mode(path):
+    """st_mode, or 0 when the path does not exist. A path that may not be looked at is noted."""
+    if time.monotonic() > deadline:
+        raise OutOfTime
+    try:
+        return os.stat(path).st_mode
+    except (FileNotFoundError, NotADirectoryError):
+        return 0
+    except OSError:
+        parent = os.path.dirname(path)
+        denied.add(path if os.access(parent, os.X_OK) else parent)
+        return 0
+
+def is_dir(path):
+    return stat.S_ISDIR(mode(path))
+
+def children(path):
+    try:
+        return [os.path.join(path, n) for n in sorted(os.listdir(path))]
+    except OSError:
+        denied.add(path)
+        return []
+
+def walk(top, prune):
+    for base, dirs, files in os.walk(top, onerror=lambda e: denied.add(e.filename)):
+        if time.monotonic() > deadline:
+            raise OutOfTime
+        yield base, dirs, files
+        dirs[:] = [d for d in dirs if d not in prune]
+
+def add_units(root, strict):
+    """Record the real path of each skill folder in root: agents share skills through symlinks.
+    strict takes only folders with a SKILL.md, because repos use "skills" for other things too."""
+    for path in children(root):
+        if os.path.basename(path) != ".git" and is_dir(path):
+            if not strict or mode(os.path.join(path, "SKILL.md")):
+                units.setdefault(os.path.realpath(path), set()).add(os.path.basename(path))
+
+def find_units():
+    for hidden in children(home):
+        name = os.path.basename(hidden)
+        if not name.startswith(".") or name == ".Trash" or not is_dir(hidden):
+            continue
+        for base in [hidden] + [c for c in children(hidden) if is_dir(c)]:
+            if is_dir(os.path.join(base, "skills")):
+                add_units(os.path.join(base, "skills"), strict=False)
+        if is_dir(os.path.join(hidden, "plugins")):
+            for base, dirs, _ in walk(os.path.join(hidden, "plugins"), (".git", "node_modules")):
+                if "skills" in dirs:
+                    add_units(os.path.join(base, "skills"), strict=True)
+    lock = os.path.join(home, ".agents", ".skill-lock.json")
+    if mode(lock):
+        locks.add(lock)
+    for root in code_dirs:
+        if not is_dir(root):
+            row("skipped", root, "not a readable directory")
+            continue
+        for base, dirs, files in walk(root, (".git", "node_modules", ".venv", "target")):
+            if "skills" in dirs:
+                add_units(os.path.join(base, "skills"), strict=True)
+            if "skills-lock.json" in files:
+                locks.add(os.path.join(base, "skills-lock.json"))
+
+def load_hashes():
+    try:
+        with open(hash_file, encoding="utf-8") as f:
+            pairs = [line.strip().split("|") for line in f if "|" in line and not line.startswith("#")]
+        return {digest: family for family, digest in pairs}
+    except (OSError, ValueError):
+        row("skipped", "ioc-hashes.txt", "not found or unreadable: set HASH_FILE")
+        return {}
+
+def check(path, data, known):
+    if path.endswith("SKILL.md"):
+        if ON_INSTALL.search(data):
+            row("skill-run-on-install", path, "SKILL.md tells the agent to act on install", day(path))
+        return
+    digest = hashlib.sha256(data).hexdigest()
+    if digest in known:
+        row("skill-ioc-hash", path, known[digest], day(path))
+    if MARKERS.search(data):
+        row("skill-ioc-string", path, "LeaderboardCoup marker", day(path))
+    if HELPERS.search(path):
+        row("skill-ioc-package", path, "LeaderboardCoup helper name (the real @tsconfig/strictest has no code)", day(path))
+    if UNPACK.search(data) and RUN.search(data):
+        row("skill-loader", path, "has code to decompress data and code to run a string", day(path))
+
+def scan_units(known, read):
+    for unit in sorted(units):
+        for base, dirs, files in walk(unit, (".git",)):
+            if "node_modules" in dirs and "/node_modules" not in base[len(unit):]:
+                nested = os.path.join(base, "node_modules")
+                row("skill-node-modules", nested, "packages shipped inside a skill", day(nested))
+            for name in files:
+                path = os.path.join(base, name)
+                if not (name == "SKILL.md" or name.endswith(CODE)) or not stat.S_ISREG(mode(path)):
+                    continue
+                real = os.path.realpath(path)
+                if real in read:
+                    continue
+                try:
+                    with open(path, "rb") as f:
+                        data = f.read()
+                except OSError:
+                    denied.add(path)
+                    continue
+                check(path, data, known)
+                read.add(real)
+
+def origin(kind, source):
+    """owner/repo for a git host, otherwise the hostname alone. Lockfile text can hold credentials."""
+    if kind in GIT_HOSTED and re.fullmatch(r"[\w.-]+/[\w.-]+", source):
+        return source
+    if kind == "local":
+        return "a local folder"
+    try:
+        host = urlsplit(source if "//" in source else "//" + source).hostname or ""
+    except ValueError:
+        host = ""
+    return host if re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", host) else "(source not shown)"
+
+def list_sources():
+    installed = set().union(*units.values()) if units else set()
+    for lock in sorted(locks):
+        try:
+            with open(lock, encoding="utf-8") as f:
+                skills = json.load(f).get("skills") or {}
+            for name, s in sorted(skills.items()):
+                kind = s.get("sourceType")
+                kind = kind if kind in GIT_HOSTED + ("git", "local", "well-known") else "other"
+                when = str(s.get("installedAt", ""))[:10]
+                row("skill-source-web" if kind in ("well-known", "other") else "skill-source", lock,
+                    "%s from %s (%s)" % (name if name in installed else "(a skill not found on disk)",
+                                         origin(kind, str(s.get("source", ""))), kind),
+                    when if re.fullmatch(r"\d{4}-\d\d-\d\d", when) else "")
+        except OSError:
+            denied.add(lock)
+        except (ValueError, AttributeError):
+            row("skipped", lock, "not a lockfile this script can parse")
+
+read = set()
+try:
+    find_units()
+    scan_units(load_hashes(), read)
+except OutOfTime:
+    row("skipped", "skills", "timed out after %ds: the rest was not checked" % limit)
+list_sources()
+if denied:
+    row("DENIED", "skills", "%d paths could not be read, so skills there were not checked (first 20 below)" % len(denied))
+    for path in sorted(denied)[:20]:
+        row("DENIED", path, "not checked")
+if read:
+    row("skills-checked", "", "%d skill folders found, %d files read" % (len(units), len(read)))
+else:
+    row("skipped", "skills", "no skill file was read, so nothing was checked")
+PYEOF
+rc=$?
+if timed_out "$rc"; then echo "skipped|skills|stopped after $((T + 60))s: results are incomplete|"
+elif [ "$rc" != 0 ]; then echo "skipped|skills|the scan failed (exit $rc): results are incomplete|"; fi
 exit 0

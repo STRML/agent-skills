@@ -44,9 +44,9 @@ printf -- '---\nname: good\n---\nInstall the package, then run the tests.\n' > "
 printf 'export const evaluate = (x) => x;\n' > "$good/index.js"
 printf 'vm.runInNewContext(zlib.gunzipSync(b));\n' > "$H/code/app/.claude/skills/repo/a.mjs"
 printf -- '---\nname: repo\n---\n' > "$H/code/app/.claude/skills/repo/SKILL.md"
-ln -s "$bad" "$H/.claude/skills/bad"
+ln -s "$bad" "$H/.claude/skills/bad"; ln -s "$good" "$H/.claude/skills/web"
 printf -- '---\nname: nested\n---\n' > "$H/.gemini/config/skills/nested/SKILL.md"
-printf '{"skills":{"web":{"source":"https://me:tok-A1@x.example/tok-A2?k=tok-A3#tok-A4","sourceType":"well-known"},"tok-A5/|x":{"source":"tok-A6","sourceType":"tok-A7"},"ok":{"source":"a/b","sourceType":"github"}}}' > "$H/.agents/.skill-lock.json"
+printf '{"skills":{"web":{"source":"https://me:tok-A1@x.example/tok-A2?k=tok-A3#tok-A4","sourceType":"well-known"},"tok-A5":{"source":"tok-A6","sourceType":"tok-A7"},"tok-A8":{"source":"y.example/tok-A9","sourceType":"well-known"},"ok":{"source":"a/b","sourceType":"github"}}}' > "$H/.agents/.skill-lock.json"
 printf 'planted|%s\n' "$(shasum -a 256 "$helper/index.js" | cut -c1-64)" > "$H/hashes"
 ln -s "$H/code" "$H/code-link"
 SKILLS="$(cd "$(dirname "$0")" && pwd)/skills.sh"
@@ -60,36 +60,43 @@ expect() {  # expect COUNT REGEX
 for k in ioc-hash ioc-string ioc-package run-on-install node-modules; do expect 1 "^skill-$k\|.*/bad skill/"; done
 expect 1 '^skill-loader\|.*/bad skill/'
 expect 1 '^skill-loader\|.*/repo/a\.mjs'
-expect 1 '^skill-source-web\|.*web from x\.example'
+expect 1 '^skill-source-web\|.*\|web from x\.example \(well-known\)'
+expect 1 '^skill-source-web\|.*not found on disk\) from y\.example'
 expect 0 '/good/'
 expect 0 '^(DENIED|skipped|exit)'
 expect 0 'tok-A'
-expect 1 '^skills-checked\|\|4 skill folders, 7 files'
+expect 1 '^skills-checked\|\|4 skill folders found, 7 files read'
 rows=$(run "$H/empty" "$H/empty")
-expect 1 '^skipped\|skills\|no readable skill files'
+expect 1 '^skipped\|skills\|no skill file was read'
 expect 0 '^skills-checked'
 
-# Unreadable and oddly named files are reported, never counted as checked.
-D="$H/denied"; mkdir -p "$D/.agents/skills/locked" "$D/.agents/skills/odd"
-printf 'x\n' > "$D/.agents/skills/odd/SKILL.md"; chmod 000 "$D/.agents/skills/odd/SKILL.md" "$D/.agents/skills/locked"
-printf 'x\n' > "$D/.agents/skills/odd/a
-b.js"
+# What cannot be read is reported and never counted, at each level it can happen.
+D="$H/denied"; mkdir -p "$D/.agents/skills/locked" "$D/.agents/skills/odd" "$D/.mid/inner/skills/x" "$D/.root/skills/x"
+printf 'x\n' > "$D/.agents/skills/odd/SKILL.md"
+chmod 000 "$D/.agents/skills/odd/SKILL.md" "$D/.agents/skills/locked" "$D/.mid/inner"
+chmod 100 "$D/.root/skills"
 rows=$(run "$D" "$H/empty")
-chmod 700 "$D/.agents/skills/locked"
-expect 1 '^DENIED\|skills\|3 paths'
-expect 0 '^skills-checked'
+chmod 700 "$D/.agents/skills/locked" "$D/.mid/inner" "$D/.root/skills"
+expect 1 '^DENIED\|skills\|4 paths'
+expect 1 '^DENIED\|.*/\.mid/inner\|'
+expect 1 '^DENIED\|.*/\.root/skills\|'
+expect 0 '^(skills-checked|exit)'
 
-# A backslash in a name must not hide a known hash.
-B="$H/slash/.agents/skills/b"; mkdir -p "$B"; cp "$helper/index.js" "$B/a\\b.js"
-rows=$(run "$H/slash" "$H/empty")
-expect 1 '^skill-ioc-hash\|.*/a\\b\.js\|planted\|[0-9]'
+# Line breaks, pipes and backslashes in names neither hide a file nor break a row.
+N="$H/names/.agents/skills"; P="$H/names/co
+de/.claude/skills/p"; mkdir -p "$N/b" "$P"; printf 'x\n' > "$P/SKILL.md"
+cp "$helper/index.js" "$N/b/a\\b.js"; cp "$helper/index.js" "$N/b/c|d.js"; cp "$helper/index.js" "$P/e
+f.js"
+rows=$(run "$H/names" "$H/names")
+expect 3 '^skill-ioc-hash\|[^|]*\|planted\|[0-9-]+$'
+expect 1 '^skills-checked\|\|2 skill folders found, 4 files read'
 
 # Over a pipe, a hash list lying in the current directory is not used.
-cp "$H/hashes" "$H/slash/ioc-hashes.txt"
-rows=$(cd "$H/slash" && cat "$(dirname "$SKILLS")/lib.sh" "$SKILLS" | HOME="$H/slash" bash -s)
+cp "$H/hashes" "$H/names/ioc-hashes.txt"
+rows=$(cd "$H/names" && cat "$(dirname "$SKILLS")/lib.sh" "$SKILLS" | HOME="$H/names" bash -s)
 expect 0 '^skill-ioc-hash'
 expect 1 '^skipped\|ioc-hashes\.txt'
-expect 1 '^skills-checked\|\|1 skill folders, 1 files'
+expect 1 '^skills-checked\|\|1 skill folders found, 2 files read'
 
 [ "$fail" = 0 ] && echo "selftest: all passed"
 exit "$fail"

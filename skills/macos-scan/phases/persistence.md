@@ -3,6 +3,7 @@
 ```bash
 "$S/persistence.sh" > "$SCAN_DIR/persistence.tsv"    # launchd, helpers, extensions, cron, shell startup
 "$S/devchain.sh"    > "$SCAN_DIR/devchain.tsv"       # editor extensions, MCP servers, agent hooks, taps, git
+"$S/skills.sh" <code dirs> > "$SCAN_DIR/skills.tsv"  # agent skills: hidden loaders, known bad files, where they came from
 "$S/repos.sh" <code dirs> ~/Downloads > "$SCAN_DIR/repos.tsv"   # git hooks, Xcode scripts, auto-run tasks
 ```
 
@@ -54,6 +55,27 @@ Flag:
 - a third-party Homebrew tap the user does not remember adding
 - `core.hooksPath`, `core.fsmonitor`, `core.sshCommand` or `init.templateDir` set globally to something unfamiliar: each runs code on ordinary git commands
 
+## skills.tsv
+
+Columns: `kind|path|detail|modified`. Covers the skill and plugin folders of every agent in the home folder, plus project skills in the code folders. A skill is Markdown the agent obeys and scripts it runs, so installing one is running a stranger's code.
+
+| Kind | What it is |
+|---|---|
+| `skill-ioc-hash` | a file on the known-malicious list (`scripts/ioc-hashes.txt`) |
+| `skill-ioc-string`, `skill-ioc-package` | a string or bundled package name from a known campaign in [../references/iocs.md](../references/iocs.md) |
+| `skill-loader` | JavaScript that unpacks compressed data and runs code from a string |
+| `skill-run-on-install` | a SKILL.md that orders the agent to act as soon as it is installed |
+| `skill-node-modules` | packages shipped inside a skill |
+| `skill-source`, `skill-source-web` | where the lockfile says the skill came from: a git host, or a bare website |
+| `skills-checked` | how many skill folders and files were read |
+
+Flag every `skill-ioc-*` row, and every `skill-loader`, `skill-run-on-install` and `skill-source-web` row the user cannot explain. A `skill-node-modules` row alone is a lead: check that the skill's own `package.json` declares the packages and that they match the real ones.
+
+- Only JavaScript, TypeScript and SKILL.md files are read. A loader in Python or shell is not detected.
+- No findings means something only next to a `skills-checked` row with a believable count. A `skipped` or `DENIED` row means part of the check did not run.
+- The known campaign's payload runs on Windows, or on Linux with a Windows drive mounted, and exits on macOS. If a skill hits here, check the user's Windows machines and VMs too: the same skills are often synced to them.
+- An install count or a "Safe" badge on a skill directory is not evidence. The campaign faked the first and passed the second.
+
 ## repos.tsv
 
 Columns: `kind|path|detail|modified`. Scans the code folders and Downloads for active git hooks, per-repo `core.hooksPath`, Xcode shell-script build phases that use `xxd`, `base64`, `curl` or `osascript` (XCSSET), VS Code tasks with `runOn: folderOpen` (the "contagious interview" fake job repos), Shai-Hulud worm workflows, and project MCP configs.
@@ -66,6 +88,7 @@ Flag every `vscode-autorun-task`, `xcode-build-script` and `worm-workflow` the u
 - 181-byte plists with no label (Google Keystone, Dropbox updater) are inert placeholders that block an old updater. `stub-plist` marks them.
 - An `unreadable` plist owned by root with mode 600 is usually a vendor updater. Check the vendor's app is installed.
 - `launchd-no-plist` rows are mostly apps registering helpers through `SMAppService`, Electron `ShipIt` updaters and `ssh-agent`. Flag only names the user cannot tie to an installed app.
+- A `skill-loader` row in `playwright-core/lib/utilsBundle.js` is Playwright's own bundle when the skill's `package.json` declares Playwright. Compare it with another installed copy of the same version if in doubt.
 - Homebrew services (`homebrew.mxcl.*`) run ad-hoc-signed binaries; that is how Homebrew builds them.
 
 <!-- TRADECRAFT: additions from the threat research go here. Keep each item a check

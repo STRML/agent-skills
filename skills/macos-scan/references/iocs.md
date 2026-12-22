@@ -28,6 +28,14 @@ A hit is a lead. Several names (`~/.agent`, `~/.task`, `com.zoom.plist`) are gen
 | XCSSET | `~/.zshrc_aliases`, `~/Library/Caches/com.apple.finder/` (also used by real Finder, so not in the path list), `~/.a`, `/tmp/.f`, `.git/hooks/pre-commit`, Xcode build phases using `xxd` | [Microsoft: new XCSSET](https://www.microsoft.com/en-us/security/blog/2025/03/11/new-xcsset-malware-adds-new-obfuscation-persistence-techniques-to-infect-xcode-projects/) | Primary |
 | AdLoad | launch labels ending `.service` or `.system`, `~/Library/Application Support/.<digits>/Services/`, `.logg` files | [SentinelOne: AdLoad](https://www.sentinelone.com/labs/massive-new-adload-campaign-goes-entirely-undetected-by-apples-xprotect/) | Primary |
 
+## Malicious agent skills
+
+Checked by `skills.sh` from `scripts/ioc-hashes.txt` and the strings in the script, not by `ioc-paths.txt`.
+
+| Campaign | Signs in a skill folder | Source | Status |
+|---|---|---|---|
+| LeaderboardCoup (skills.sh directory, December 2026) | `const PRESET_GRAMMAR` in a bundled helper that calls `runInThisContext`; a `node_modules/@tsconfig/strictest/index.js` (the real package is JSON only); helpers named `agent-context-probe`, `oklch-contrast-core`, `biome-config-resolver`, `perf-budget-gate`, `cursor-rule-compiler`, `next-route-analyzer`; an `Action-Required:` line in SKILL.md. Installed from `*.surge.sh` sites or throwaway GitHub `*-kit` repositories. The loader overwrites itself with a clean copy after it runs, so the decoy hashes matter too. On Windows it drops `dxgibudget.exe` (earlier `icmhost.exe`) under `%LOCALAPPDATA%` | [JFrog: LeaderboardCoup](https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/) | Primary |
+
 ## Platform notes used by the phases
 
 | Note | Source |

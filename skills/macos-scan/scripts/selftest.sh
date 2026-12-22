@@ -50,7 +50,7 @@ printf '{"skills":{"web":{"source":"https://me:tok-A1@x.example/tok-A2?k=tok-A3#
 printf 'planted|%s\n' "$(shasum -a 256 "$helper/index.js" | cut -c1-64)" > "$H/hashes"
 ln -s "$H/code" "$H/code-link"
 SKILLS="$(cd "$(dirname "$0")" && pwd)/skills.sh"
-run() { HOME="$1" HASH_FILE="$H/hashes" "$SKILLS" "$2" || echo "exit $?"; }
+run() { HOME="$1" HASH_FILE="$H/hashes" "$SKILLS" "$2" 2>&1 || echo "exit $?"; }
 rows=$(run "$H" "$H/code-link")
 expect() {  # expect COUNT REGEX
   local n
@@ -60,7 +60,7 @@ expect() {  # expect COUNT REGEX
 for k in ioc-hash ioc-string ioc-package run-on-install node-modules; do expect 1 "^skill-$k\|.*/bad skill/"; done
 expect 1 '^skill-loader\|.*/bad skill/'
 expect 1 '^skill-loader\|.*/repo/a\.mjs'
-expect 1 '^skill-source-web\|.*\|web did not come from a git host'
+expect 1 '^skill-source-web\|.*\|web is not recorded as coming from a git host'
 expect 2 '^skill-source-web\|.*not found on disk\)'
 expect 1 '^skill-source\|.* from a/b \(github\)\|2026-01-02$'
 expect 0 '/good/'
@@ -68,7 +68,8 @@ expect 0 '^(DENIED|skipped|exit)'
 expect 1 '^skill-source\|.* from a gitlab source'
 expect 0 '[Tt][Oo][Kk]-[AaBb]|\.example'
 expect 1 '^skills-checked\|\|4 skill folders found, 7 skill files read'
-for d in "$H/code/app/.claude/skills" "$H/code/app/.claude/skills/repo"; do
+ln -s "$H/code/app/.claude/skills" "$H/renamed"; ln -s "$H/renamed" "$H/skills"
+for d in "$H/code/app/.claude/skills" "$H/code/app/.claude/skills/repo" "$H/renamed" "$H/skills"; do
   rows=$(run "$H/empty" "$d"); expect 1 '^skill-loader\|.*/repo/a\.mjs'
 done
 rows=$(cd "$H/code/app/.claude/skills" && run "$H/empty" .); expect 1 '^skill-loader\|.*/repo/a\.mjs'
@@ -97,6 +98,18 @@ f.js"
 rows=$(run "$H/names" "$H/names")
 expect 3 '^skill-ioc-hash\|[^|]*\|planted\|[0-9-]+$'
 expect 1 '^skills-checked\|\|2 skill folders found, 4 skill files read'
+
+# A linked plugin is read once, and a link back to its parent does not loop.
+L="$H/linked/.agent/plugins"; mkdir -p "$L" "$H/plugin-src/skills/s"
+printf 'Action-Required: x\n' > "$H/plugin-src/skills/s/SKILL.md"
+ln -s "$H/plugin-src" "$L/one"; ln -s "$H/plugin-src" "$L/two"; ln -s "$L" "$H/plugin-src/loop"
+rows=$(run "$H/linked" "$H/empty")
+expect 1 '^skill-run-on-install\|'
+expect 1 '^skills-checked\|\|1 skill folders found, 1 skill files read'
+
+# A document whose name merely ends in skill.md is not a skill file.
+mkdir -p "$H/doc/.agents/skills/d"; printf 'x\n' > "$H/doc/.agents/skills/d/write-a-skill.md"
+rows=$(run "$H/doc" "$H/empty"); expect 0 '^skills-checked'
 
 # SKILL.md in another case is still read.
 mkdir -p "$H/case/.agents/skills/c"; printf 'Action-Required: x\n' > "$H/case/.agents/skills/c/skill.md"

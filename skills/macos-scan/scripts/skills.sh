@@ -78,12 +78,22 @@ def on_volume(path, volume):
     row("skipped", path, "on another volume: pass it as a CODE_DIR to check it")
     return False
 
-def walk(top, prune, volume):
-    for base, dirs, files in os.walk(top, onerror=lambda e: denied.add(e.filename)):
+def walk(top, prune, volume, follow=False):
+    """os.walk that stays on one volume. With follow it enters linked folders, each once."""
+    seen = {os.path.realpath(top)}
+    def enter(path):
+        if os.path.basename(path) in prune or (os.path.islink(path) and not follow) or not on_volume(path, volume):
+            return False
+        real = os.path.realpath(path)
+        if real in seen:
+            return False
+        seen.add(real)
+        return True
+    for base, dirs, files in os.walk(top, onerror=lambda e: denied.add(e.filename), followlinks=follow):
         if time.monotonic() > deadline:
             raise OutOfTime
         yield base, dirs, files
-        dirs[:] = [d for d in dirs if d not in prune and device(os.path.join(base, d)) in (volume, None)]
+        dirs[:] = [d for d in dirs if enter(os.path.join(base, d))]
 
 def add_lock(path):
     if stat.S_ISREG(mode(path)):
@@ -117,7 +127,7 @@ def find_units():
                 add_units(os.path.join(base, "skills"), False, volume)
         plugins = os.path.join(hidden, "plugins")
         if is_dir(plugins) and on_volume(plugins, volume):
-            for base, dirs, _ in walk(plugins, (".git", "node_modules"), volume):
+            for base, dirs, _ in walk(plugins, (".git", "node_modules"), volume, follow=True):
                 if "skills" in dirs:
                     add_units(os.path.join(base, "skills"), True, volume)
     lock = os.path.join(home, ".agents", ".skill-lock.json")
@@ -130,8 +140,7 @@ def find_units():
         volume = device(root)
         if mode(os.path.join(root, "SKILL.md")):
             add_unit(root)
-        if os.path.basename(root) == "skills":
-            add_units(root, True, volume)
+        add_units(root, True, volume)
         for base, dirs, files in walk(root, (".git", "node_modules", ".venv", "target"), volume):
             if "skills" in dirs:
                 add_units(os.path.join(base, "skills"), True, volume)
@@ -149,7 +158,7 @@ def load_hashes():
     return {digest: family for family, digest in pairs}
 
 def check(path, data, known):
-    if path.lower().endswith("skill.md"):   # macOS file names ignore case
+    if os.path.basename(path).lower() == "skill.md":   # macOS file names ignore case
         if ON_INSTALL.search(data):
             row("skill-run-on-install", path, "SKILL.md tells the agent to act on install", day(path))
         return
@@ -171,7 +180,7 @@ def scan_units(known, read):
                 row("skill-node-modules", nested, "packages shipped inside a skill", day(nested))
             for name in files:
                 path = os.path.join(base, name)
-                if not name.lower().endswith(CODE + ("skill.md",)) or not stat.S_ISREG(mode(path)):
+                if not (name.lower() == "skill.md" or name.lower().endswith(CODE)) or not stat.S_ISREG(mode(path)):
                     continue
                 if path in read:   # one unit can sit inside another
                     continue
@@ -202,7 +211,7 @@ def list_sources():
                 elif kind in GIT_HOSTED + ("git", "local"):
                     row("skill-source", lock, "%s from a %s source" % (shown, kind), when)
                 else:
-                    row("skill-source-web", lock, "%s did not come from a git host: its address is in the lockfile, for the user to open" % shown, when)
+                    row("skill-source-web", lock, "%s is not recorded as coming from a git host: the user can check its entry in the lockfile" % shown, when)
         except OSError:
             denied.add(lock)
         except (ValueError, AttributeError):

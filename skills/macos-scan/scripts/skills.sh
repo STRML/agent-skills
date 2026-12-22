@@ -72,7 +72,11 @@ def children(path):
         denied.add(path)
         return []
 
-def on_volume(path, volume):
+def may_walk(path, volume):
+    """False, with a row saying so, for another volume and for the home folder or its parents."""
+    if (os.path.realpath(home) + "/").startswith(os.path.realpath(path).rstrip("/") + "/"):
+        row("skipped", path, "is the home folder or contains it: too broad to walk")
+        return False
     if device(path) in (volume, None):
         return True
     row("skipped", path, "on another volume: pass it as a CODE_DIR to check it")
@@ -82,7 +86,7 @@ def walk(top, prune, volume, follow=False):
     """os.walk that stays on one volume. With follow it enters linked folders, each once."""
     seen = {os.path.realpath(top)}
     def enter(path):
-        if os.path.basename(path) in prune or (os.path.islink(path) and not follow) or not on_volume(path, volume):
+        if os.path.basename(path) in prune or (os.path.islink(path) and not follow) or not may_walk(path, volume):
             return False
         real = os.path.realpath(path)
         if real in seen:
@@ -113,20 +117,20 @@ def add_units(root, strict, volume):
     strict takes only folders with a SKILL.md, because repos use "skills" for other things too."""
     for path in children(root):
         if os.path.basename(path) != ".git" and is_dir(path):
-            if (not strict or mode(os.path.join(path, "SKILL.md"))) and on_volume(path, volume):
+            if (not strict or mode(os.path.join(path, "SKILL.md"))) and may_walk(path, volume):
                 add_unit(path)
 
 def find_units():
     volume = device(home)
     for hidden in children(home):
         name = os.path.basename(hidden)
-        if not name.startswith(".") or name == ".Trash" or not is_dir(hidden) or not on_volume(hidden, volume):
+        if not name.startswith(".") or name == ".Trash" or not is_dir(hidden) or not may_walk(hidden, volume):
             continue
         for base in [hidden] + [c for c in children(hidden) if is_dir(c)]:
             if is_dir(os.path.join(base, "skills")):
                 add_units(os.path.join(base, "skills"), False, volume)
         plugins = os.path.join(hidden, "plugins")
-        if is_dir(plugins) and on_volume(plugins, volume):
+        if is_dir(plugins) and may_walk(plugins, volume):
             for base, dirs, _ in walk(plugins, (".git", "node_modules"), volume, follow=True):
                 if "skills" in dirs:
                     add_units(os.path.join(base, "skills"), True, volume)
@@ -138,6 +142,8 @@ def find_units():
             continue
         root = os.path.realpath(root)
         volume = device(root)
+        if not may_walk(root, volume):
+            continue
         if mode(os.path.join(root, "SKILL.md")):
             add_unit(root)
         add_units(root, True, volume)

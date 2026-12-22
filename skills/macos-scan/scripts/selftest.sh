@@ -33,7 +33,7 @@ is_apple "macOS Software Signing" || { echo "FAIL is_apple macOS"; fail=1; }
 is_apple "Apple Development: Someone (X)" && { echo "FAIL is_apple dev cert"; fail=1; }
 
 # skills.sh against a fake home: one harmless skill shaped like the malware, one clean one.
-H=$(mktemp -d "${TMPDIR:-/tmp}/macos-scan-selftest.XXXXXX")
+H=$(mktemp -d "${TMPDIR:-/tmp}/macos-scan-selftest.XXXXXX") || exit 1
 trap 'rm -rf "$H"' EXIT
 bad="$H/.agents/skills/bad skill"; good="$H/.agents/skills/good"
 helper="$bad/node_modules/@tsconfig/strictest"
@@ -46,9 +46,12 @@ printf 'vm.runInNewContext(zlib.gunzipSync(b));\n' > "$H/code/app/.claude/skills
 printf -- '---\nname: repo\n---\n' > "$H/code/app/.claude/skills/repo/SKILL.md"
 ln -s "$bad" "$H/.claude/skills/bad"
 printf -- '---\nname: nested\n---\n' > "$H/.gemini/config/skills/nested/SKILL.md"
-printf '{"skills":{"web":{"source":"x.example","sourceType":"well-known"},"ok":{"source":"a/b","sourceType":"github"}}}' > "$H/.agents/.skill-lock.json"
+printf '{"skills":{"web":{"source":"https://me:tok-A1@x.example/tok-A2?k=tok-A3#tok-A4","sourceType":"well-known"},"tok-A5/|x":{"source":"tok-A6","sourceType":"tok-A7"},"ok":{"source":"a/b","sourceType":"github"}}}' > "$H/.agents/.skill-lock.json"
 printf 'planted|%s\n' "$(shasum -a 256 "$helper/index.js" | cut -c1-64)" > "$H/hashes"
-rows=$(HOME="$H" HASH_FILE="$H/hashes" "$(dirname "$0")/skills.sh" "$H/code")
+ln -s "$H/code" "$H/code-link"
+SKILLS="$(cd "$(dirname "$0")" && pwd)/skills.sh"
+run() { HOME="$1" HASH_FILE="$H/hashes" "$SKILLS" "$2" || echo "exit $?"; }
+rows=$(run "$H" "$H/code-link")
 expect() {  # expect COUNT REGEX
   local n
   n=$(printf '%s\n' "$rows" | grep -cE "$2")
@@ -59,11 +62,34 @@ expect 1 '^skill-loader\|.*/bad skill/'
 expect 1 '^skill-loader\|.*/repo/a\.mjs'
 expect 1 '^skill-source-web\|.*web from x\.example'
 expect 0 '/good/'
-expect 0 '^(DENIED|skipped)'
+expect 0 '^(DENIED|skipped|exit)'
+expect 0 'tok-A'
 expect 1 '^skills-checked\|\|4 skill folders, 7 files'
-rows=$(HOME="$H/empty" "$(dirname "$0")/skills.sh")
-expect 1 '^skipped\|skills\|no skill files found'
+rows=$(run "$H/empty" "$H/empty")
+expect 1 '^skipped\|skills\|no readable skill files'
 expect 0 '^skills-checked'
+
+# Unreadable and oddly named files are reported, never counted as checked.
+D="$H/denied"; mkdir -p "$D/.agents/skills/locked" "$D/.agents/skills/odd"
+printf 'x\n' > "$D/.agents/skills/odd/SKILL.md"; chmod 000 "$D/.agents/skills/odd/SKILL.md" "$D/.agents/skills/locked"
+printf 'x\n' > "$D/.agents/skills/odd/a
+b.js"
+rows=$(run "$D" "$H/empty")
+chmod 700 "$D/.agents/skills/locked"
+expect 1 '^DENIED\|skills\|3 paths'
+expect 0 '^skills-checked'
+
+# A backslash in a name must not hide a known hash.
+B="$H/slash/.agents/skills/b"; mkdir -p "$B"; cp "$helper/index.js" "$B/a\\b.js"
+rows=$(run "$H/slash" "$H/empty")
+expect 1 '^skill-ioc-hash\|.*/a\\b\.js\|planted\|[0-9]'
+
+# Over a pipe, a hash list lying in the current directory is not used.
+cp "$H/hashes" "$H/slash/ioc-hashes.txt"
+rows=$(cd "$H/slash" && cat "$(dirname "$SKILLS")/lib.sh" "$SKILLS" | HOME="$H/slash" bash -s)
+expect 0 '^skill-ioc-hash'
+expect 1 '^skipped\|ioc-hashes\.txt'
+expect 1 '^skills-checked\|\|1 skill folders, 1 files'
 
 [ "$fail" = 0 ] && echo "selftest: all passed"
 exit "$fail"

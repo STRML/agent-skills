@@ -10,13 +10,12 @@ set -u
 [ -n "${MACOS_SCAN_LIB:-}" ] || . "$(dirname "$0")/lib.sh"
 usage_if_help "$@"
 
-HERE=$(cd "$(dirname "$0")" && pwd)
 T=${SCAN_TIMEOUT:-300}
 echo "kind|path|detail|modified"
 
 # 1. Known malware paths (existence only). A third field, when present, is a regex the
 # file name must match (globs cannot say "digits only").
-IOC_FILE=${IOC_FILE:-$HERE/ioc-paths.txt}
+IOC_FILE=${IOC_FILE:-$(data_file ioc-paths.txt)}
 if [ -r "$IOC_FILE" ]; then
   checked=0
   while IFS='|' read -r family pattern name_re; do

@@ -115,6 +115,11 @@ redact() {
   '
 }
 
+# data_file NAME -> path of a data file next to the running script, or nothing when the
+# script came over a pipe (`bash -s`): $0 is then bash itself, and a file of that name in
+# the current directory is not ours to trust.
+data_file() { case "$0" in *.sh) printf '%s/%s\n' "$(cd "$(dirname "$0")" && pwd)" "$1" ;; esac; }
+
 # have CMD -> true when CMD is on PATH
 have() { command -v "$1" >/dev/null 2>&1; }
 

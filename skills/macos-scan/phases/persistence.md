@@ -57,21 +57,21 @@ Flag:
 
 ## skills.tsv
 
-Columns: `kind|path|detail|modified`. Covers the skill and plugin folders of every agent in the home folder, plus project skills in the code folders. A skill is Markdown the agent obeys and scripts it runs, so installing one is running a stranger's code.
+Columns: `kind|path|detail|modified`. Covers `skills` folders in the home folder's hidden folders (`~/.<agent>/skills` and one level deeper), skills inside `~/.<agent>/plugins`, and project skills in the code folders. A skill is Markdown the agent obeys and scripts it runs, so installing one is running a stranger's code.
 
 | Kind | What it is |
 |---|---|
 | `skill-ioc-hash` | a file on the known-malicious list (`scripts/ioc-hashes.txt`) |
 | `skill-ioc-string`, `skill-ioc-package` | a string or bundled package name from a known campaign in [../references/iocs.md](../references/iocs.md) |
-| `skill-loader` | JavaScript that unpacks compressed data and runs code from a string |
+| `skill-loader` | one JavaScript file that both decompresses data and runs code from a string. A lead: bundled libraries can do both |
 | `skill-run-on-install` | a SKILL.md that orders the agent to act as soon as it is installed |
 | `skill-node-modules` | packages shipped inside a skill |
-| `skill-source`, `skill-source-web` | where the lockfile says the skill came from: a git host, or a bare website |
+| `skill-source`, `skill-source-web` | where the lockfile says the skill came from: a git host or a local folder, or anything else (a bare website). Only `owner/repo` or the hostname is printed |
 | `skills-checked` | how many skill folders and files were read |
 
 Flag every `skill-ioc-*` row, and every `skill-loader`, `skill-run-on-install` and `skill-source-web` row the user cannot explain. A `skill-node-modules` row alone is a lead: check that the skill's own `package.json` declares the packages and that they match the real ones.
 
-- Only JavaScript, TypeScript and SKILL.md files are read. A loader in Python or shell is not detected.
+- Only JavaScript, TypeScript, SKILL.md and the skill lockfiles are read. A loader in Python or shell is not detected.
 - No findings means something only next to a `skills-checked` row with a believable count. A `skipped` or `DENIED` row means part of the check did not run.
 - The known campaign's payload runs on Windows, or on Linux with a Windows drive mounted, and exits on macOS. If a skill hits here, check the user's Windows machines and VMs too: the same skills are often synced to them.
 - An install count or a "Safe" badge on a skill directory is not evidence. The campaign faked the first and passed the second.
@@ -88,7 +88,7 @@ Flag every `vscode-autorun-task`, `xcode-build-script` and `worm-workflow` the u
 - 181-byte plists with no label (Google Keystone, Dropbox updater) are inert placeholders that block an old updater. `stub-plist` marks them.
 - An `unreadable` plist owned by root with mode 600 is usually a vendor updater. Check the vendor's app is installed.
 - `launchd-no-plist` rows are mostly apps registering helpers through `SMAppService`, Electron `ShipIt` updaters and `ssh-agent`. Flag only names the user cannot tie to an installed app.
-- A `skill-loader` row in `playwright-core/lib/utilsBundle.js` is Playwright's own bundle when the skill's `package.json` declares Playwright. Compare it with another installed copy of the same version if in doubt.
+- A `skill-loader` row in `playwright-core/lib/utilsBundle.js` is usually Playwright's own bundle. Clear it only after its hash matches a copy of the same version that was installed separately; a declared dependency proves nothing about the file.
 - Homebrew services (`homebrew.mxcl.*`) run ad-hoc-signed binaries; that is how Homebrew builds them.
 
 <!-- TRADECRAFT: additions from the threat research go here. Keep each item a check

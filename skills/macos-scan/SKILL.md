@@ -31,7 +31,7 @@ argument ─▶ phase files ─▶ scripts/*.sh (read-only) ─▶ $SCAN_DIR/*.t
 | `unused` | apps, then [phases/unused.md](phases/unused.md) |
 | `disk` | [phases/disk.md](phases/disk.md) |
 
-The phases are independent. With several of them, fan them out to subagents, one phase each. Give each subagent its phase file, the ground rules below, and `$SCAN_DIR`, and ask for findings rather than raw rows. `unused` reads the apps phase output, so run apps first. Measured on a busy developer Mac: posture, network, browsers, devchain, skills, packages inventory and repos under a minute each; persistence about 1 minute; procs and history with `--logs` about 1.5; apps about 3; artifacts about 6; disk `known` 1.5, `files` 4, `top` over 5. The OSV scan adds minutes for database downloads on a first run.
+The phases are independent. With several of them, fan them out to subagents, one phase each. Give each subagent its phase file, the ground rules below, and `$SCAN_DIR`, and ask for findings rather than raw rows. `unused` reads the apps phase output, so run apps first. Measured on a busy developer Mac: posture, network, browsers, devchain, packages inventory and repos under a minute each; persistence and skills about 1 minute; procs and history with `--logs` about 1.5; apps about 3; artifacts about 6; disk `known` 1.5, `files` 4, `top` over 5. The OSV scan adds minutes for database downloads on a first run.
 
 ## Ground rules
 
